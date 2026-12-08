@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Echo Tower</title>
+  <meta name="description" content="A quiet puzzle game about monks, golden discs, and a great deal of time.">
+  <meta name="theme-color" content="#2b2118">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>Echo Tower</h1>
+    <button id="levelsBtn" class="secondary">Commissions</button>
+  </header>
+
+  <main class="layout">
+    <section class="stage">
+      <div class="scene" id="scene">
+        <canvas id="sky" aria-hidden="true"></canvas>
+        <svg id="board" role="img" aria-label="Three pegs holding the golden discs"></svg>
+        <div class="caption" id="caption"></div>
+      </div>
+      <svg id="incense" class="incense" role="img" aria-label="The incense stick: one notch for every minute"></svg>
+
+      <div class="stats">
+        <span><span class="stat-label">Moves</span> <b id="moves">0</b></span>
+        <span><span class="stat-label">Time</span> <b id="elapsed">0 minutes</b></span>
+      </div>
+
+      <div class="controls">
+        <button id="stopBtn" class="primary running" hidden>Stop</button>
+        <button id="resetBtn" class="secondary">Reset tower</button>
+        <span class="speed">
+          <button id="slowerBtn" class="icon" aria-label="Slower">−</button>
+          <span id="speedLabel">1×</span>
+          <button id="fasterBtn" class="icon" aria-label="Faster">+</button>
+        </span>
+      </div>
+
+      <div class="banner" id="banner" hidden role="status"></div>
+    </section>
+
+    <section class="desk">
+      <div class="abbot">
+        <p class="book" id="book"></p>
+        <h2 id="levelTitle"></h2>
+        <div id="intro"></div>
+        <p id="goal" class="goal"></p>
+        <p id="note" class="note" hidden></p>
+        <button id="hintBtn" class="link">A hint, please</button>
+        <p id="hint" class="hint" hidden></p>
+      </div>
+      <div class="seals" id="seals"></div>
+      <div id="scrolls" class="scrolls"></div>
+      <div id="tray" class="tray"></div>
+    </section>
+  </main>
+
+  <div class="modal" id="modal" hidden><div class="modal-card" role="dialog" aria-modal="true"></div></div>
+  <div class="overlay" id="levelSelect" hidden></div>
+
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>
