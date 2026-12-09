@@ -68,13 +68,13 @@ Early on, the two seals pull against each other: writing every move out is fast 
 The visuals carry the abstractions, so they're designed with care. **Nothing in the early game uses mathematical notation.** Players work with physical things: stamps, ink, parchment, names and seals.
 
 ### Stage 1: Instruction stamps
-Each instruction is a carved wooden **stamp** in a rack (`A→B`: "carry the top disc from peg A to peg B"). There are six, one for each move, handed out one at a time in Book I. Dragging a stamp onto a sheet of parchment (or tapping it) **presses** it: it leaves a vermilion impression. Marks can be dragged along the sheet to reorder them, or off the sheet to scrape them away.
+Each instruction is a carved wooden **stamp** in a rack (`A→B`: "carry the top disc from peg A to peg B"). There are six, one for each move, handed out one at a time in Book I. Dragging a stamp onto your scroll of parchment (or tapping it) **presses** it: it leaves a vermilion impression. Any number of stamps can go on one scroll; a dashed outline after the last impression marks where the next will go. Marks can be dragged along the scroll to reorder them, or off it to scrape them away. Clearing a scroll (or discarding a library scroll, or forgetting all progress) asks first, in place, with no pop-up dialog.
 
 ### Stage 2: Naming and the library (from Book II)
-Naming isn't possible in Book I. In *A Scroll of Scrolls*, the tower must go around the pegs twice (B, C, A, B, C, A), which is too much for one sheet. That gives players a reason to name a sheet: the librarian keeps it on **the library shelf**, and a fresh sheet appears. Every shelf scroll can be performed. Scrolls can be dragged by their handle to reorder the shelf, and discarded with ✕. (This used to be its own level, *The Festival*, where players performed shelf scrolls one after another. It was dropped; how naming is taught will be redesigned after the new opening.)
+Naming isn't possible in Book I. In *A Scroll of Scrolls*, the tower must go around the pegs twice (B, C, A, B, C, A), which is too much for one scroll. That gives players a reason to name a scroll: the librarian keeps it on **the library shelf**, and a fresh scroll appears. Every shelf scroll can be performed. Scrolls can be dragged by their handle to reorder the shelf, and discarded with ✕. (This used to be its own level, *The Festival*, where players performed shelf scrolls one after another. It was dropped; how naming is taught will be redesigned after the new opening.)
 
 ### Stage 3: Scrolls within scrolls (its own level)
-In the same level, the abbot wants the festival on **one scroll** the monks can follow by themselves. Now players can drag a shelf scroll onto a sheet, and it's written in as a small rolled-up scroll. During the performance, the scrolls involved unroll and the one being followed glows. The tucked-in scroll waits ("monks away…") until they come back. No scroll may end up containing itself (for now).
+In the same level, the abbot wants the festival on **one scroll** the monks can follow by themselves. Now players can drag a shelf scroll onto another scroll, and it's written in as a small rolled-up scroll. During the performance, the scrolls involved unroll and the one being followed glows. The tucked-in scroll waits ("monks away…") until they come back. No scroll may end up containing itself (for now).
 
 ### Stage 4: Short strips
 Only short strips remain, and each holds three marks. A three-disc tower (seven moves) no longer fits, but the festival left "Two to B" and "Two from B to C" on the shelf: *a small tower, one disc, a small tower*. With four discs the shelf fills with strips of that same shape, which is the setup for later abstractions.
@@ -190,7 +190,7 @@ Scrolls stamped one mark at a time, with one new stamp at a time:
 After each success, the librarian offers to keep the scroll if the player names it.
 
 ### Book II: The Library
-6. **A Scroll of Scrolls:** name sheets to keep them, then put the whole festival (B, C, A, B, C, A) on one scroll by tucking shelf scrolls in. Use as little parchment as possible.
+6. **A Scroll of Scrolls:** name scrolls to keep them, then put the whole festival (B, C, A, B, C, A) on one scroll by tucking shelf scrolls in. Use as little parchment as possible.
 7. **Short Strips:** three discs, each scroll holds three marks.
 8. **Four Discs:** still short strips. The shelf grows.
 
@@ -327,10 +327,10 @@ tests/
 - A full-screen ink-wash scene with the interface laid over it. The desk slides in from the right, or up from the bottom on phones.
 - Carved stamps that leave vermilion impressions on the parchment. Drag to stamp, reorder or scrape off, with mouse or touch.
 - Naming and a library shelf (from Book II) that carries over between lessons. Every scroll can be performed. The shelf can be reordered by dragging, and scrolls can be discarded.
-- Shelf scrolls dragged onto a sheet are tucked in. During a performance the scrolls involved unroll and the current one glows.
+- Shelf scrolls dragged onto another scroll are tucked in. During a performance the scrolls involved unroll and the current one glows.
 - Every performance starts from a fresh tower. If the tower has moved, the monks visibly restack it on its starting peg before reading the scroll from the top.
 - A performance that falls short (an illegal move, or a finished scroll with the tower in the wrong place) brings the abbot on to say what went wrong. Everything else darkens except **Reset tower** and a **Look at the tower** button beside it. "Look" sends the abbot away and removes itself; the Reset button keeps pulsing gently until it's used.
-- A finished lesson brings the abbot on too, to say the success line, the seals earned and what's unlocked, then step aside, leaving **Next lesson →**.
+- A finished lesson brings the abbot on with a single speech box: the success line, the seals earned and the next lesson. **Next lesson →** glows beside it and can be pressed at once; tapping the speech box instead dismisses the abbot and stays on this lesson.
 - Incense burners on the terrace that burn in real time, one after another, whatever the monks are doing. No time is ever shown as a number.
 - Stamps in a rack above the parchment, one column for each starting peg.
 - Routes, short strips (a limit on marks per scroll), and the Seal of Parchment.

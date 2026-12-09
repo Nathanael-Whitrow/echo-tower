@@ -526,10 +526,10 @@ function celebrate(quietly = false) {
 
   const i = LEVELS.indexOf(level);
   const last = i === LEVELS.length - 1;
-  const lines = [level.success + (results.length ? `<ul class="seal-results">${results.join('')}</ul>` : '')];
-  if (firstTime && !last) lines.push(`Your next lesson is ready: <b>${LEVELS[i + 1].title}</b>.`);
-  if (last) lines.push('That’s every lesson so far. More are being written.');
-  director.run('praise', praise, lines);
+  let line = level.success + (results.length ? `<ul class="seal-results">${results.join('')}</ul>` : '');
+  if (!last) line += `<p class="praise-next">${firstTime ? 'Your next lesson is ready' : 'The next lesson'}: <b>${LEVELS[i + 1].title}</b>.</p>`;
+  else line += '<p class="praise-next">That’s every lesson so far. More are being written.</p>';
+  director.run('praise', praise, line, { next: !last });
 }
 
 // ------------------------------------------------------------------ frame loop
@@ -643,7 +643,12 @@ els.select.addEventListener('click', (e) => {
     openLevel(LEVELS[0].id);
     playOpening();
   }
-  if (button?.dataset.act === 'reset-progress' && confirm('Forget every lesson, seal and scroll in the library?')) {
+  // Forgetting everything asks first, in place in the book's footer.
+  if (button?.dataset.act === 'reset-progress') {
+    button.closest('.select-foot').innerHTML = '<span class="ask-text">Forget every lesson, seal and scroll?</span><button data-act="keep-progress" class="secondary">Keep them</button><button data-act="forget-progress" class="primary">Forget everything</button>';
+  }
+  if (button?.dataset.act === 'keep-progress') renderSelect();
+  if (button?.dataset.act === 'forget-progress') {
     Object.assign(store, freshStore());
     store.library.length = 0;
     saveStore();

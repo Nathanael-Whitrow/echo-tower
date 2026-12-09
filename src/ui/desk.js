@@ -1,5 +1,5 @@
 // The writing desk: a rack of carved instruction stamps, the library shelf of
-// named scrolls, and a fresh sheet of parchment at the bottom.
+// named scrolls, and a fresh scroll of parchment at the bottom.
 //
 //   drag a stamp onto a sheet              → press that instruction there, exactly
 //   drag a mark along a sheet              → reorder
@@ -30,6 +30,9 @@ export function createDesk(root, trayRoot, { onChange, onPerform, onMessage, isR
   let draft = [];
   let disabled = false;
   const open = new Set(); // scrolls shown unrolled
+  // A question asked in place on a scroll before something is thrown away:
+  // null, { kind: 'clear' } or { kind: 'discard', id }.
+  let asking = null;
   let performingOpen = new Set(); // unrolled just for the current performance
   let stack = []; // enter events of the performance, outermost first
   const marks = new Map(); // className -> ref
@@ -40,7 +43,7 @@ export function createDesk(root, trayRoot, { onChange, onPerform, onMessage, isR
   const visibleScrolls = () => (shelfShown() ? allScrolls(library, draft) : allScrolls([], draft));
   const byId = (id) => allScrolls(library, draft).find((s) => s.id === id);
   const isOpen = (id) => id === DRAFT || open.has(id) || performingOpen.has(id);
-  const nameOf = (id) => (id === DRAFT ? 'Your sheet' : byId(id)?.name ?? 'a lost scroll');
+  const nameOf = (id) => (id === DRAFT ? 'Your scroll' : byId(id)?.name ?? 'a lost scroll');
 
   // ---------------------------------------------------------------- render
 
@@ -70,19 +73,22 @@ export function createDesk(root, trayRoot, { onChange, onPerform, onMessage, isR
       const inked = s.marks.map((mk, i) => markHtml(mk, s.id, i)).join('');
       const slots = cap ? '<span class="slot"></span>'.repeat(Math.max(0, cap - s.marks.length)) : '';
       const empty = s.marks.length || cap ? '' : '<span class="empty">Press stamps here</span>';
-      body = `<div class="marks" data-marks="${s.id}">${inked}${slots}${empty}</div>`;
+      // On the scroll being written, an empty outline after the last stamp
+      // shows there's room for the next one.
+      const next = isDraft && s.marks.length && !cap && !disabled ? '<span class="slot next" aria-hidden="true"><span>next stamp</span></span>' : '';
+      body = `<div class="marks" data-marks="${s.id}">${inked}${slots}${next}${empty}</div>`;
       if (over) body += `<p class="scroll-note">Too long for today’s strips (${s.marks.length} marks).</p>`;
     }
 
     let head;
     if (isDraft) {
       const title = shelfShown()
-        ? `<input class="scroll-name" data-name="${DRAFT}" maxlength="${MAX_NAME}" placeholder="${s.marks.length ? 'Name this sheet to keep it…' : 'A fresh sheet'}" ${s.marks.length && !disabled ? '' : 'disabled'} aria-label="Name for this sheet">`
-        : '<span class="scroll-title">Your sheet</span>';
+        ? `<input class="scroll-name" data-name="${DRAFT}" maxlength="${MAX_NAME}" placeholder="${s.marks.length ? 'Name this scroll to keep it…' : 'A fresh scroll'}" ${s.marks.length && !disabled ? '' : 'disabled'} aria-label="Name for this scroll">`
+        : '<span class="scroll-title">Your scroll</span>';
       const clear = s.marks.length ? `<button class="clear link" data-clear ${disabled ? 'disabled' : ''}>Clear</button>` : '';
       head = `${shelfShown() ? '<span class="seal blank" aria-hidden="true"></span>' : ''}${title}${clear}`;
     } else {
-      const handle = `<span class="handle" data-drag="scroll" data-scroll="${s.id}" title="Drag to move this scroll${level.references ? ', or onto a sheet to tuck it in' : ''}" aria-label="Move ${esc(s.name)}">⠿</span>`;
+      const handle = `<span class="handle" data-drag="scroll" data-scroll="${s.id}" title="Drag to move this scroll${level.references ? ', or onto another scroll to tuck it in' : ''}" aria-label="Move ${esc(s.name)}">⠿</span>`;
       const roll = `<button class="roll" data-roll="${s.id}" aria-expanded="${opened}" aria-label="${opened ? 'Roll up' : 'Unroll'} ${esc(s.name)}">${opened ? '▾' : '▸'}</button>`;
       const seal = `<span class="seal" aria-hidden="true">${initial(s.name)}</span>`;
       const name = `<input class="scroll-name" data-name="${s.id}" maxlength="${MAX_NAME}" value="${esc(s.name)}" ${disabled ? 'disabled' : ''} aria-label="Scroll name">`;
@@ -94,9 +100,22 @@ export function createDesk(root, trayRoot, { onChange, onPerform, onMessage, isR
     return `
       <section class="${cls.filter(Boolean).join(' ')}" data-scroll="${s.id}">
         <header class="scroll-head">${head}${perform}</header>
-        ${isDraft && shelfShown() ? '<p class="name-tip">Press Enter to put this sheet on the shelf (or press Perform to keep it and perform it).</p>' : ''}
+        ${askHtml(s)}
+        ${isDraft && shelfShown() ? '<p class="name-tip">Press Enter to put this scroll on the shelf (or press Perform to keep it and perform it).</p>' : ''}
         ${body}
       </section>`;
+  }
+
+  function askHtml(s) {
+    if (!asking) return '';
+    const isDraft = s.id === DRAFT;
+    if (asking.kind === 'clear' && isDraft) {
+      return `<div class="ask"><span>Scrape every mark off this scroll?</span><button class="secondary" data-ask="no">Keep it</button><button class="primary" data-ask="yes">Scrape it clean</button></div>`;
+    }
+    if (asking.kind === 'discard' && asking.id === s.id) {
+      return `<div class="ask"><span>Throw “${esc(s.name)}” out of the library?</span><button class="secondary" data-ask="no">Keep it</button><button class="primary" data-ask="yes">Throw it out</button></div>`;
+    }
+    return '';
   }
 
   // The stamp rack: one column for each peg a stamp starts from, so a column
@@ -118,7 +137,7 @@ export function createDesk(root, trayRoot, { onChange, onPerform, onMessage, isR
     const shelf = list.filter((s) => s.id !== DRAFT);
     let html = '';
     if (shelf.length) html += `<h3 class="shelf-label">The library</h3><div class="shelf" data-shelf>${shelf.map(scrollHtml).join('')}</div>`;
-    if (shelf.length) html += '<h3 class="shelf-label">A fresh sheet</h3>';
+    if (shelf.length) html += '<h3 class="shelf-label">A fresh scroll</h3>';
     html += scrollHtml(list[list.length - 1]);
     root.innerHTML = html;
     root.classList.toggle('disabled', disabled);
@@ -349,7 +368,7 @@ export function createDesk(root, trayRoot, { onChange, onPerform, onMessage, isR
   // people who don't drag, and for keyboards).
   function writeAtEnd(source) {
     if (level.capacity && draft.length >= level.capacity) {
-      onMessage(`The sheet is full: strips only hold ${level.capacity} marks.`);
+      onMessage(`This scroll is full: strips only hold ${level.capacity} marks.`);
       return;
     }
     draft.push(newMarkFor(source));
@@ -435,14 +454,23 @@ export function createDesk(root, trayRoot, { onChange, onPerform, onMessage, isR
   root.addEventListener('click', (e) => {
     const button = e.target.closest('button');
     if (!button || button.disabled) return;
-    if (button.dataset.roll) {
+    if (button.dataset.ask) {
+      const q = asking;
+      asking = null;
+      if (button.dataset.ask === 'yes' && q?.kind === 'clear') draft.splice(0, draft.length);
+      if (button.dataset.ask === 'yes' && q?.kind === 'discard') {
+        const s = byId(q.id);
+        if (s) { library.splice(library.indexOf(s), 1); open.delete(q.id); }
+      }
+      changed();
+    } else if (button.dataset.roll) {
       const id = button.dataset.roll;
       if (open.has(id)) open.delete(id); else open.add(id);
       render();
     } else if (button.dataset.perform) {
       onPerform(button.dataset.perform);
     } else if (button.hasAttribute('data-clear')) {
-      if (draft.length > 2 && !confirm('Scrape everything off this sheet?')) return;
+      if (draft.length > 2) { asking = { kind: 'clear' }; render(); return; }
       draft.splice(0, draft.length);
       changed();
     } else if (button.dataset.discard) {
@@ -452,10 +480,8 @@ export function createDesk(root, trayRoot, { onChange, onPerform, onMessage, isR
         onMessage(`“${s.name}” is tucked into another scroll. Take it out of there first, then it can be discarded.`);
         return;
       }
-      if (!confirm(`Discard the scroll “${s.name}”? It will be gone from the library.`)) return;
-      library.splice(library.indexOf(s), 1);
-      open.delete(id);
-      changed();
+      asking = { kind: 'discard', id };
+      render();
     }
   });
 
@@ -465,6 +491,7 @@ export function createDesk(root, trayRoot, { onChange, onPerform, onMessage, isR
       library = newLibrary;
       draft = newDraft;
       open.clear();
+      asking = null;
       marks.clear();
       stack = [];
       performingOpen = new Set();

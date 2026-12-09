@@ -4,7 +4,7 @@
 // from / to:     the peg the tower starts on, and the peg it must end on
 // moves:         instruction stamps available, e.g. ['AB', 'AC']; all six when omitted
 // route:         every peg the whole tower must arrive on, in order
-// naming:        sheets can be named and kept in the library
+// naming:        scrolls can be named and kept in the library
 // references:    library scrolls can be tucked into other scrolls
 // singleScroll:  the goal must be reached by one scroll (always true now that
 //                every performance starts from a fresh tower; kept for the text)
@@ -34,7 +34,7 @@ export const LEVELS = [
       'We never move the discs with our own hands. We write on parchment, and the monks do exactly what is written.',
       'Each instruction is carved on a stamp. This one says <b>A→B</b>: “carry the top disc from peg A to peg B.” Press it onto the parchment, then press <b>Perform</b>.',
     ],
-    hint: 'Drag the A→B stamp onto the sheet of parchment, or tap it.',
+    hint: 'Drag the A→B stamp onto the scroll, or tap it.',
     success: 'A monk bows, lifts the disc in both hands and carries it across.',
     seals: { parchment: 1 },
   },
@@ -119,10 +119,10 @@ export const LEVELS = [
     singleScroll: true,
     intro: [
       'Today is the festival of the turning tower. The two-disc tower must travel <b>around the pegs twice</b>: to B, to C, back to A, then to B, to C and back to A again.',
-      'That’s far too much for one sheet. Give a sheet a name and the librarian will keep it on the shelf and hand you a fresh one. Then tuck shelf scrolls into a sheet, so the monks can follow <b>one scroll</b> from beginning to end.',
+      'That’s far too much for one scroll. Give a scroll a name and the librarian will keep it on the shelf and hand you a fresh one. Then tuck shelf scrolls into your new one, so the monks can follow <b>one scroll</b> from beginning to end.',
       'Parchment is precious. Use as little as you can.',
     ],
-    note: 'New: type a name at the top of the sheet to keep it. Drag a scroll from the shelf onto a sheet to tuck it in: when the monks reach it, they fetch that scroll and follow it before carrying on.',
+    note: 'New: type a name at the top of your scroll to keep it. Drag a scroll from the shelf onto another scroll to tuck it in: when the monks reach it, they fetch that scroll and follow it before carrying on.',
     hint: 'A scroll tucked into another takes up one mark of parchment, however long it is.',
     success: 'The whole festival on one scroll. Watch how the monks fetch each scroll from the shelf and return.',
     seals: { parchment: 15, moves: 18 },

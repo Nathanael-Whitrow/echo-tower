@@ -165,10 +165,14 @@ export async function setback(c, detail) {
   await setbackCues(c, detail);
 }
 
-// A lesson finished: the abbot says what the card used to.
-export async function praise(c, lines) {
+// A lesson finished: one line from the abbot, with the Next lesson button
+// lit beside it. Pressing Next moves on (and ends this script); tapping the
+// line instead means staying here.
+export async function praise(c, line, { next = true } = {}) {
   if (!c.abbotIn) await c.enter();
-  for (const line of lines) await c.say(line);
+  if (next) c.point('#nextBtn');
+  await c.say(line);
+  c.unpoint();
   await c.leave();
 }
 
