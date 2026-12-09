@@ -179,6 +179,12 @@ export function createBoard(svg) {
       moving = null;
       layout();
     },
+    // The tower has just been set back on its starting peg: let it settle in.
+    restack() {
+      discLayer.classList.remove('restack');
+      void discLayer.getBBox();
+      discLayer.classList.add('restack');
+    },
     flashPeg(p) {
       const g = pegs[p];
       g.classList.remove('flash');

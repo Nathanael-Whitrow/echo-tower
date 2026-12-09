@@ -6,12 +6,13 @@
 // route:         every peg the whole tower must arrive on, in order
 // naming:        sheets can be named and kept in the library
 // references:    library scrolls can be tucked into other scrolls
-// singleScroll:  the goal must be reached by one scroll, performed from the start
+// singleScroll:  the goal must be reached by one scroll (always true now that
+//                every performance starts from a fresh tower; kept for the text)
 // capacity:      the most marks a scroll may hold
 // seals:         { parchment, minutes } targets. Parchment counts every mark on the
 //                performed scroll and on the scrolls tucked into it.
 //
-// The tower always stays where the last performance left it, until it is reset.
+// Every performance starts from a fresh tower on the `from` peg.
 
 const BOOK_1 = 'Book I · The Apprentice';
 const BOOK_2 = 'Book II · The Library';
@@ -103,25 +104,6 @@ export const LEVELS = [
     seals: { parchment: 7, minutes: 11 },
   },
   {
-    id: 'festival',
-    goal: 'Take the two-disc tower around the pegs twice: <b>B, C, A, B, C, A</b>. You may perform as many scrolls as you like.',
-    book: BOOK_2,
-    title: 'The Festival',
-    n: 2,
-    from: 'A',
-    to: 'A',
-    route: ['B', 'C', 'A', 'B', 'C', 'A'],
-    naming: true,
-    intro: [
-      'Today is the festival of the turning tower. The two-disc tower must travel <b>around the pegs twice</b>: to B, to C, back to A, then to B, to C and back to A again.',
-      'That’s too much for one sheet. Give a sheet a name, and the librarian will keep it on the shelf and hand you a fresh one.',
-    ],
-    note: 'New: type a name at the top of the sheet to keep it. Every scroll on the shelf can be performed, and the tower stays where the last one left it.',
-    hint: 'Write one sheet for each leg of the journey (A to B, B to C, C to A), name each one, then perform them in turn.',
-    success: 'Twice around the pegs, and the library now holds three scrolls.',
-    seals: { minutes: 24 },
-  },
-  {
     id: 'one-scroll',
     goal: 'Take the two-disc tower around the pegs twice (<b>B, C, A, B, C, A</b>) by performing <b>one scroll</b>.',
     book: BOOK_2,
@@ -134,10 +116,11 @@ export const LEVELS = [
     references: true,
     singleScroll: true,
     intro: [
-      'Next year the abbot will be away. She wants the whole festival on <b>a single scroll</b> the monks can follow from beginning to end by themselves.',
+      'Today is the festival of the turning tower. The two-disc tower must travel <b>around the pegs twice</b>: to B, to C, back to A, then to B, to C and back to A again.',
+      'That’s far too much for one sheet. Give a sheet a name and the librarian will keep it on the shelf and hand you a fresh one. Then tuck shelf scrolls into a sheet, so the monks can follow <b>one scroll</b> from beginning to end.',
       'Parchment is precious. Use as little as you can.',
     ],
-    note: 'New: drag a scroll from the shelf onto a sheet. When the monks reach it, they fetch that scroll and follow it before carrying on.',
+    note: 'New: type a name at the top of the sheet to keep it. Drag a scroll from the shelf onto a sheet to tuck it in: when the monks reach it, they fetch that scroll and follow it before carrying on.',
     hint: 'A scroll tucked into another takes up one mark of parchment, however long it is.',
     success: 'The whole festival on one scroll. Watch how the monks fetch each scroll from the shelf and return.',
     seals: { parchment: 15, minutes: 24 },

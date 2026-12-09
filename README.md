@@ -71,10 +71,10 @@ The visuals carry the abstractions, so they're designed with care. **Nothing in 
 Each instruction is a small carved **stone** in a tray (`A→B`: "carry the top disc from peg A to peg B"). There are six, one for each move, handed out one at a time in Book I. Dragging a stone onto a sheet of parchment **writes** it: the stone becomes ink. Ink can be dragged along the sheet to reorder it, or off the sheet to scrape it away.
 
 ### Stage 2: Naming and the library (from Book II)
-Naming isn't possible in Book I. In *The Festival*, the tower must go around the pegs twice (B, C, A, B, C, A), which is too much for one sheet. That gives players a reason to name a sheet: the librarian keeps it on **the library shelf**, and a fresh sheet appears. Every shelf scroll can be performed, and the tower stays where the last performance left it, so players perform their scrolls one after another. They act as the caller themselves. Scrolls can be dragged by their handle to reorder the shelf, and discarded with ✕.
+Naming isn't possible in Book I. In *A Scroll of Scrolls*, the tower must go around the pegs twice (B, C, A, B, C, A), which is too much for one sheet. That gives players a reason to name a sheet: the librarian keeps it on **the library shelf**, and a fresh sheet appears. Every shelf scroll can be performed. Scrolls can be dragged by their handle to reorder the shelf, and discarded with ✕. (This used to be its own level, *The Festival*, where players performed shelf scrolls one after another. It was dropped; how naming is taught will be redesigned after the new opening.)
 
 ### Stage 3: Scrolls within scrolls (its own level)
-In *A Scroll of Scrolls*, the abbot wants the festival on **one scroll** the monks can follow by themselves. Now players can drag a shelf scroll onto a sheet, and it's written in as a small rolled-up scroll. During the performance, the scrolls involved unroll and the one being followed glows. The tucked-in scroll waits ("monks away…") until they come back. No scroll may end up containing itself (for now).
+In the same level, the abbot wants the festival on **one scroll** the monks can follow by themselves. Now players can drag a shelf scroll onto a sheet, and it's written in as a small rolled-up scroll. During the performance, the scrolls involved unroll and the one being followed glows. The tucked-in scroll waits ("monks away…") until they come back. No scroll may end up containing itself (for now).
 
 ### Stage 4: Short strips
 Only short strips remain, and each holds three marks. A three-disc tower (seven moves) no longer fits, but the festival left "Two to B" and "Two from B to C" on the shelf: *a small tower, one disc, a small tower*. With four discs the shelf fills with strips of that same shape, which is the setup for later abstractions.
@@ -190,10 +190,9 @@ Scrolls written stone by stone, with one new stone at a time:
 After each success, the librarian offers to keep the scroll if the player names it.
 
 ### Book II: The Library
-6. **The Festival:** name sheets to keep them, then perform shelf scrolls one after another (B, C, A, B, C, A).
-7. **A Scroll of Scrolls:** the whole festival on one scroll, tucking shelf scrolls in. Use as little parchment as possible.
-8. **Short Strips:** three discs, each scroll holds three marks.
-9. **Four Discs:** still short strips. The shelf grows.
+6. **A Scroll of Scrolls:** name sheets to keep them, then put the whole festival (B, C, A, B, C, A) on one scroll by tucking shelf scrolls in. Use as little parchment as possible.
+7. **Short Strips:** three discs, each scroll holds three marks.
+8. **Four Discs:** still short strips. The shelf grows.
 
 ### Book III: The Unnamed Number (parked: being redesigned without notation)
 The general rite `R(n)`. Unfolding animations and the Echo procession. Missing-base-case and wrong-order puzzles framed as monks getting confused.
@@ -310,11 +309,12 @@ tests/
 
 ## Prototype Status
 
-**Playable:** Books I and II (9 commissions):
+**Playable:** Books I and II (8 commissions):
 - Instruction stones that become ink when written. Drag to write, reorder or scrape off, with mouse or touch.
 - Naming and a library shelf (from Book II) that carries over between commissions. Every scroll can be performed. The shelf can be reordered by dragging, and scrolls can be discarded.
 - Shelf scrolls dragged onto a sheet are tucked in. During a performance the scrolls involved unroll and the current one glows.
-- The tower always carries on from where the last performance left it, until it is reset.
+- Every performance starts from a fresh tower. If the tower has moved, the monks visibly restack it on its starting peg before reading the scroll from the top.
+- A performance that falls short (an illegal move, or a finished scroll with the tower in the wrong place) brings up a card that blocks everything else until the player chooses **Look at the tower** or **Reset the tower**. After "Look", the Reset button pulses gently.
 - A large incense stick under the window: one notch per minute, and each move burns a segment as long as its disc takes, labelled with the disc's number. Carried discs show "+k min".
 - Routes, short strips (a limit on marks per scroll), and the Seals of Parchment and Incense.
 - A Commissions screen: every commission except the first starts locked, finishing one unlocks the next, and finished ones can be replayed.

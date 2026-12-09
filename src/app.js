@@ -23,7 +23,7 @@ const $ = (id) => document.getElementById(id);
 const els = {
   scene: $('scene'), sky: $('sky'), board: $('board'), caption: $('caption'),
   moves: $('moves'), elapsed: $('elapsed'), incense: $('incense'),
-  stop: $('stopBtn'), reset: $('resetBtn'), slower: $('slowerBtn'), faster: $('fasterBtn'), speed: $('speedLabel'),
+  stop: $('stopBtn'), reset: $('resetBtn'), next: $('nextBtn'), slower: $('slowerBtn'), faster: $('fasterBtn'), speed: $('speedLabel'),
   banner: $('banner'),
   book: $('book'), title: $('levelTitle'), intro: $('intro'), goal: $('goal'), note: $('note'), hintBtn: $('hintBtn'), hint: $('hint'),
   seals: $('seals'), scrolls: $('scrolls'), tray: $('tray'),
@@ -64,14 +64,15 @@ let worldMinutes = 0;
 let rateNow = 0;
 let dirty = true;
 let lastStackVersion = -1;
-// Everything since the tower was last reset: performances follow on from
-// wherever the last one left the tower.
+// The current performance's totals. Every performance starts from a fresh
+// tower: if the tower has moved, Perform restacks it first.
 let baseMinutes = 0;
 let baseMoves = 0;
 let baseDiscs = []; // the disc carried by every move, for the incense
 let journey = []; // pegs the whole tower has arrived on
 let lastFull = 0; // the peg the whole tower last stood on
 let performed = []; // scroll ids performed since the reset
+let restackTimer = null; // a fresh tower is being set out before a performance
 
 const sky = createSky(els.sky);
 const board = createBoard(els.board);
@@ -97,6 +98,7 @@ const targetPeg = () => PEG_INDEX[level.to];
 // ------------------------------------------------------------------ level screen
 
 function openLevel(id) {
+  cancelRestack();
   if (perf) { perf = null; setRunning(false); }
   level = LEVELS.find((l) => l.id === id) || LEVELS[0];
   store.current = level.id;
@@ -129,6 +131,7 @@ function resetScene() {
   journey = [];
   lastFull = startPeg();
   performed = [];
+  setResetPulse(false);
   desk.clearMarks();
   incense.reset(level.seals?.minutes ?? 2 ** (level.n + 1) - level.n - 2);
   updateStats(0);
@@ -142,6 +145,8 @@ function renderSeals() {
   if (s.parchment) parts.push(`<span class="seal-goal ${rec.parchment ? 'earned' : ''}"><span class="seal-icon">✒</span> Parchment: ${s.parchment} mark${s.parchment === 1 ? '' : 's'} or fewer</span>`);
   if (s.minutes) parts.push(`<span class="seal-goal ${rec.incense ? 'earned' : ''}"><span class="seal-icon">♨</span> Incense: ${s.minutes} minute${s.minutes === 1 ? '' : 's'} or less</span>`);
   els.seals.innerHTML = parts.join('');
+  // Once a commission is finished, the way on stays open.
+  els.next.hidden = !rec.done || LEVELS.indexOf(level) === LEVELS.length - 1;
 }
 
 function updateStats(moves) {
@@ -161,8 +166,10 @@ function hideBanner() {
   els.banner.hidden = true;
 }
 
-function showModal(html) {
+// A blocking modal can only be closed with one of its buttons.
+function showModal(html, { blocking = false } = {}) {
   els.modal.querySelector('.modal-card').innerHTML = html;
+  els.modal.dataset.blocking = blocking ? 'yes' : '';
   els.modal.hidden = false;
   els.modal.querySelector('button.primary')?.focus();
 }
@@ -173,7 +180,16 @@ function closeModal() {
 
 els.modal.addEventListener('click', (e) => {
   const act = e.target.closest('[data-act]')?.dataset.act;
-  if (e.target === els.modal || act === 'stay') closeModal();
+  if ((e.target === els.modal && !els.modal.dataset.blocking) || act === 'stay') closeModal();
+  if (act === 'look') {
+    closeModal();
+    setResetPulse(true);
+  }
+  if (act === 'reset') {
+    closeModal();
+    hideBanner();
+    resetScene();
+  }
   if (act === 'next') {
     closeModal();
     const i = LEVELS.indexOf(level);
@@ -189,8 +205,19 @@ function setRunning(running) {
   desk.setDisabled(running);
 }
 
+function setResetPulse(on) {
+  els.reset.classList.toggle('pulse', on);
+}
+
+function cancelRestack() {
+  if (restackTimer === null) return;
+  clearTimeout(restackTimer);
+  restackTimer = null;
+  setRunning(false);
+}
+
 function startPerformance(scrollId) {
-  if (perf) return;
+  if (perf || restackTimer !== null) return;
   hideBanner();
   desk.clearMarks();
   const library = store.library;
@@ -203,8 +230,26 @@ function startPerformance(scrollId) {
       return;
     }
   }
-  // A finished commission starts again from the beginning.
-  if (baseMoves && isComplete(tower, targetPeg()) && (!level.route || journey.length >= level.route.length)) resetScene();
+  // A scroll is always read from the top, on a fresh tower. If the tower has
+  // moved, the monks visibly set it back on its starting peg first.
+  if (baseMoves) {
+    resetScene();
+    board.restack();
+    showBanner(`The monks return the tower to peg ${level.from}, then begin the scroll from the top.`, 'info');
+    setRunning(true);
+    restackTimer = setTimeout(() => {
+      restackTimer = null;
+      setRunning(false);
+      beginPerformance(scrollId, used);
+    }, 900);
+    return;
+  }
+  beginPerformance(scrollId, used);
+}
+
+function beginPerformance(scrollId, used) {
+  const library = store.library;
+  const draft = draftOf(level);
   const program = buildProgram(library, draft, scrollId);
   const total = countMoves(program);
   const estimate = total === null ? 60 : Number(total) * 2;
@@ -232,6 +277,7 @@ function stopPerformance() {
   desk.mark('current', null);
   updateStats(baseMoves);
   incense.update(baseDiscs, null);
+  if (baseMoves) setResetPulse(true);
   dirty = true;
 }
 
@@ -244,7 +290,19 @@ function absorb(p) {
   worldMinutes = baseMinutes;
 }
 
-const RESET_TIP = 'Press <b>Reset tower</b> to start over.';
+// A performance that didn't finish the commission. The card is the only
+// thing the player can use until they choose: look at the tower as it stands,
+// or reset it.
+function showSetback(heading, message) {
+  showModal(`
+    <p class="modal-kicker">${level.title}</p>
+    <h2>${heading}</h2>
+    <p>${message}</p>
+    <div class="modal-actions">
+      <button data-act="look" class="secondary">Look at the tower</button>
+      <button data-act="reset" class="primary">Reset the tower</button>
+    </div>`, { blocking: true });
+}
 
 function finishPerformance() {
   const r = perf.result;
@@ -262,7 +320,7 @@ function finishPerformance() {
   if (!r.ok) {
     if (r.error.ref) desk.mark('error', r.error.ref);
     if (r.error.peg !== undefined) board.flashPeg(r.error.peg);
-    showBanner(`${r.error.message} The monks stop and wait.`, 'warn');
+    showSetback('The monks stop', `${r.error.message} The monks put down their work and wait.`);
     return;
   }
 
@@ -270,20 +328,16 @@ function finishPerformance() {
     const route = level.route;
     const onTrack = journey.every((p, i) => p === route[i]) && journey.length <= route.length;
     if (!onTrack) {
-      showBanner(`The festival route is ${route.join(', ')}, but the tower went to ${journey.join(', ')}. ${RESET_TIP}`, 'warn');
+      showSetback('Off the route', `The festival route is ${route.join(', ')}, but the tower went to ${journey.join(', ')}.`);
       return;
     }
     if (journey.length < route.length) {
-      const done = journey.length ? `The tower has been to ${journey.join(', ')}.` : 'The tower hasn’t finished a journey yet.';
-      showBanner(`${done} Still to come: ${route.slice(journey.length).join(', ')}.`, 'info');
+      const done = journey.length ? `The tower has been to ${journey.join(', ')}.` : 'The tower didn’t finish a single journey.';
+      showSetback('Not all the way round', `The scroll is finished. ${done} Still to come: ${route.slice(journey.length).join(', ')}.`);
       return;
     }
   } else if (!isComplete(tower, targetPeg())) {
-    showBanner(`The scroll is finished, but the tower isn’t standing on peg ${level.to} yet. You can perform another scroll from here, or reset the tower.`, 'info');
-    return;
-  }
-  if (level.singleScroll && performed.length > 1) {
-    showBanner(`The tower made it, but it took ${performed.length} performances. The abbot wants <b>one scroll</b> the monks can follow from beginning to end. ${RESET_TIP}`, 'info');
+    showSetback('Not there yet', `The scroll is finished, but the tower isn’t standing on peg ${level.to}.`);
     return;
   }
   celebrate();
@@ -368,8 +422,9 @@ function frame(now) {
 
 // ------------------------------------------------------------------ controls
 
-els.stop.addEventListener('click', stopPerformance);
+els.stop.addEventListener('click', () => { cancelRestack(); stopPerformance(); });
 els.reset.addEventListener('click', () => {
+  cancelRestack();
   if (perf) { perf = null; setRunning(false); desk.setPerforming(null); }
   hideBanner();
   resetScene();
@@ -384,6 +439,7 @@ function setSpeed(i) {
 }
 els.slower.addEventListener('click', () => setSpeed(speedIndex - 1));
 els.faster.addEventListener('click', () => setSpeed(speedIndex + 1));
+els.next.addEventListener('click', () => openLevel(LEVELS[LEVELS.indexOf(level) + 1].id));
 els.hintBtn.addEventListener('click', () => { els.hint.hidden = !els.hint.hidden; });
 
 // ------------------------------------------------------------------ level select
@@ -434,7 +490,9 @@ els.select.addEventListener('click', (e) => {
 });
 
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { closeModal(); closeSelect(); }
+  if (e.key !== 'Escape') return;
+  if (!els.modal.dataset.blocking) closeModal();
+  closeSelect();
 });
 
 new ResizeObserver(() => {

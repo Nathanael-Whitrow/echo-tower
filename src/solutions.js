@@ -22,11 +22,6 @@ export const SOLUTIONS = {
   'two-discs': { library: [], draft: moves('AB', 'AC', 'BC'), perform: ['draft'] },
   backwards: { library: [], draft: moves('CB', 'CA', 'BA'), perform: ['draft'] },
   pilgrims: { library: [], draft: moves('AC', 'AB', 'CB', 'AC', 'BA', 'BC', 'AC'), perform: ['draft'] },
-  festival: {
-    library: [twoAB, twoBC, twoCA],
-    draft: [],
-    perform: ['twoAB', 'twoBC', 'twoCA', 'twoAB', 'twoBC', 'twoCA'],
-  },
   'one-scroll': {
     library: [twoAB, twoBC, twoCA],
     draft: [call('twoAB'), call('twoBC'), call('twoCA'), call('twoAB'), call('twoBC'), call('twoCA')],

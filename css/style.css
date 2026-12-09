@@ -234,6 +234,28 @@ button.icon {
 }
 #speedLabel { min-width: 38px; text-align: center; }
 
+/* Reset gently calls for attention after a performance that fell short. */
+button.secondary.pulse {
+  border-color: var(--saffron);
+  animation: reset-pulse 1.8s ease-in-out infinite;
+}
+@keyframes reset-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(214, 140, 40, 0.0); }
+  50% { box-shadow: 0 0 0 6px rgba(214, 140, 40, 0.35); background: color-mix(in srgb, var(--saffron) 16%, var(--card)); }
+}
+
+/* The monks set a fresh tower back on its starting peg. */
+#board .restack { animation: restack 0.8s ease-out; }
+@keyframes restack {
+  0% { opacity: 0; transform: translateY(-14px); }
+  100% { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button.secondary.pulse { animation: none; box-shadow: 0 0 0 3px rgba(214, 140, 40, 0.45); }
+  #board .restack { animation: none; }
+}
+
 .banner {
   margin-top: 12px;
   padding: 10px 14px;
