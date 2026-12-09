@@ -1,14 +1,14 @@
 // The library of scrolls, turned into programs the engine can perform.
 //
 // A scroll is { id, name, marks } and a mark is either
-//   { t: 'move', from, to }   an instruction stone written in ink
+//   { t: 'move', from, to }   an instruction stamped onto parchment
 //   { t: 'call', rite: id }   another scroll written in by its seal
 // The unnamed sheet at the bottom of the desk has the id 'draft'.
 
 export const ALL_MOVES = ['AB', 'AC', 'BA', 'BC', 'CA', 'CB'];
 export const DRAFT = 'draft';
 
-export function trayStones(level) {
+export function trayStamps(level) {
   return (level.moves ?? ALL_MOVES).map((m) => ({ t: 'move', from: m[0], to: m[1] }));
 }
 

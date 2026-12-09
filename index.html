@@ -5,63 +5,57 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Echo Tower</title>
   <meta name="description" content="A quiet puzzle game about monks, golden discs, and a great deal of time.">
-  <meta name="theme-color" content="#2b2118">
+  <meta name="theme-color" content="#1a1512">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <header class="topbar">
-    <h1>Echo Tower</h1>
-    <button id="levelsBtn" class="secondary">Commissions</button>
-  </header>
+  <!-- The view from the monastery fills the screen. Everything else is laid
+       over it, and each piece appears only once the abbot introduces it
+       (data-reveal names the piece). -->
+  <main class="stage" id="stage">
+    <canvas id="sky" aria-hidden="true"></canvas>
+    <svg id="board" data-reveal="board" role="img" aria-label="The practice pegs on the terrace"></svg>
 
-  <main class="layout">
-    <section class="stage">
-      <div class="scene" id="scene">
-        <canvas id="sky" aria-hidden="true"></canvas>
-        <svg id="board" role="img" aria-label="Three pegs holding the golden discs"></svg>
-        <div class="caption" id="caption"></div>
-      </div>
-      <svg id="incense" class="incense" role="img" aria-label="The incense stick: one notch for every minute"></svg>
+    <div class="goal-card" id="goalCard" data-reveal="goal">
+      <p class="goal-title" id="levelTitle"></p>
+      <p class="goal" id="goal"></p>
+      <div class="seals" id="seals" data-reveal="seals"></div>
+      <p class="goal-links">
+        <button id="againBtn" class="link">Hear it again</button>
+        <button id="hintBtn" class="link" data-reveal="hint">A hint, please</button>
+      </p>
+      <p id="hint" class="hint" hidden></p>
+    </div>
 
-      <div class="stats">
-        <span><span class="stat-label">Moves</span> <b id="moves">0</b></span>
-        <span><span class="stat-label">Time</span> <b id="elapsed">0 minutes</b></span>
-      </div>
+    <div class="corner">
+      <button id="levelsBtn" class="book-btn" data-reveal="lessons" aria-label="Lessons" title="Lessons">
+        <span class="book-icon" aria-hidden="true"></span>
+      </button>
+    </div>
 
-      <div class="controls">
-        <button id="stopBtn" class="primary running" hidden>Stop</button>
-        <button id="resetBtn" class="secondary">Reset tower</button>
-        <button id="nextBtn" class="primary" hidden>Next commission →</button>
-        <span class="speed">
-          <button id="slowerBtn" class="icon" aria-label="Slower">−</button>
-          <span id="speedLabel">1×</span>
-          <button id="fasterBtn" class="icon" aria-label="Faster">+</button>
-        </span>
-      </div>
+    <div class="banner" id="banner" hidden role="status"></div>
 
-      <div class="banner" id="banner" hidden role="status"></div>
-    </section>
+    <div class="controls">
+      <button id="stopBtn" class="secondary" hidden>Stop</button>
+      <button id="lookBtn" class="secondary" hidden>Look at the tower</button>
+      <button id="resetBtn" class="secondary" data-reveal="reset">Reset tower</button>
+      <button id="nextBtn" class="primary" data-reveal="next" hidden>Next lesson →</button>
+    </div>
 
-    <section class="desk">
-      <div class="abbot">
-        <p class="book" id="book"></p>
-        <h2 id="levelTitle"></h2>
-        <div id="intro"></div>
-        <p id="goal" class="goal"></p>
-        <p id="note" class="note" hidden></p>
-        <button id="hintBtn" class="link">A hint, please</button>
-        <p id="hint" class="hint" hidden></p>
-      </div>
-      <div class="seals" id="seals"></div>
-      <div id="scrolls" class="scrolls"></div>
-      <div id="tray" class="tray"></div>
-    </section>
+    <div class="speaker" id="speaker"></div>
   </main>
 
-  <div class="modal" id="modal" hidden><div class="modal-card" role="dialog" aria-modal="true"></div></div>
+  <aside class="desk" id="desk" data-reveal="desk" aria-label="The writing desk">
+    <div id="tray" class="tray" data-reveal="stamps"></div>
+    <div id="scrolls" class="scrolls" data-reveal="parchment"></div>
+  </aside>
+
+  <div class="curtain" id="curtain" hidden><p id="curtainText"></p></div>
+  <button id="skipBtn" class="skip" hidden>Skip</button>
+
   <div class="overlay" id="levelSelect" hidden></div>
 
   <script type="module" src="src/app.js"></script>

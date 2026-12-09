@@ -1,39 +1,41 @@
 import { LEVELS, PEG_INDEX } from './levels.js';
 import { createTower, isComplete } from './engine/tower.js';
 import { countMoves } from './engine/rite.js';
-import { formatDuration, formatCount, formatClock, MIN_PER_YEAR } from './engine/time.js';
 import { createSky } from './ui/sky.js';
-import { createBoard } from './ui/board.js';
+import { createBoard, BURNERS } from './ui/board.js';
 import { createDesk } from './ui/desk.js';
-import { createIncense } from './ui/incense.js';
 import { StepPerformance } from './ui/performance.js';
+import { createSpeaker } from './ui/speaker.js';
 import { buildProgram, scrollsUsed } from './program.js';
 import { SOLUTIONS } from './solutions.js';
+import { createDirector, opening, firstLesson, levelIntro, setback, praise } from './story.js';
 
 const MS_PER_MINUTE = 420; // how long one monastery minute takes on screen, at most
 const MAX_RUN_MS = 22000; // longest a performance should take at 1×
-const SPEEDS = [0.25, 0.5, 1, 2, 4, 8, 16];
 const STORE_KEY = 'echo-tower-v4';
+const DAWN_FROM = -75; // the opening starts before sunrise, this many minutes before the first bell
 
 const params = new URLSearchParams(location.search);
-// ?level=<id>&solve loads a known solution into a throwaway library (never saved)
-const EPHEMERAL = params.has('solve');
+// ?level=<id>&solve loads a known solution into a throwaway library (never saved).
+// ?fresh plays as a newcomer, without touching saved progress.
+const SOLVE = params.has('solve');
+const EPHEMERAL = SOLVE || params.has('fresh');
 
 const $ = (id) => document.getElementById(id);
 const els = {
-  scene: $('scene'), sky: $('sky'), board: $('board'), caption: $('caption'),
-  moves: $('moves'), elapsed: $('elapsed'), incense: $('incense'),
-  stop: $('stopBtn'), reset: $('resetBtn'), next: $('nextBtn'), slower: $('slowerBtn'), faster: $('fasterBtn'), speed: $('speedLabel'),
+  stage: $('stage'), sky: $('sky'), board: $('board'),
+  stop: $('stopBtn'), reset: $('resetBtn'), next: $('nextBtn'), look: $('lookBtn'),
   banner: $('banner'),
-  book: $('book'), title: $('levelTitle'), intro: $('intro'), goal: $('goal'), note: $('note'), hintBtn: $('hintBtn'), hint: $('hint'),
-  seals: $('seals'), scrolls: $('scrolls'), tray: $('tray'),
-  modal: $('modal'), levelsBtn: $('levelsBtn'), select: $('levelSelect'),
+  title: $('levelTitle'), goal: $('goal'), againBtn: $('againBtn'), hintBtn: $('hintBtn'), hint: $('hint'),
+  seals: $('seals'), scrolls: $('scrolls'), tray: $('tray'), levelsBtn: $('levelsBtn'), select: $('levelSelect'),
+  speaker: $('speaker'), curtain: $('curtain'), curtainText: $('curtainText'), skip: $('skipBtn'),
 };
 
 // ------------------------------------------------------------------ storage
 
 function freshStore() {
-  return { levels: {}, library: [], current: LEVELS[0].id };
+  // seen: the opening, the first lesson, and pieces of the interface met by chance
+  return { levels: {}, library: [], current: LEVELS[0].id, seen: {} };
 }
 
 function loadStore() {
@@ -51,6 +53,14 @@ function saveStore() {
 }
 
 const store = loadStore();
+store.seen ||= {};
+// when the first incense was lit: the burners' one clock
+if (!store.incenseLit) {
+  store.incenseLit = Date.now();
+  saveStore();
+}
+// ?burnt=<ms> winds the incense clock forward, to look at the burners or the refill
+if (params.has('burnt')) store.incenseLit = Date.now() - Number(params.get('burnt'));
 const record = (id) => (store.levels[id] ||= {});
 const unlocked = (i) => i === 0 || !!store.levels[LEVELS[i - 1].id]?.done;
 
@@ -59,8 +69,14 @@ const unlocked = (i) => i === 0 || !!store.levels[LEVELS[i - 1].id]?.done;
 let level = null;
 let tower = null;
 let perf = null;
-let speedIndex = SPEEDS.indexOf(1);
 let worldMinutes = 0;
+let dawnAnim = null; // the sun rising during the opening
+// The incense burners on the terrace burn in real time, all the time, on one
+// clock that carries across lessons and visits. When the last one burns
+// out, a monk walks along the row and sets out fresh sticks.
+const BURN_MS = 40000; // one burner
+const REFILL_MS = 9000; // the monk's walk along the row
+const BURN_CYCLE = BURNERS * BURN_MS + REFILL_MS;
 let rateNow = 0;
 let dirty = true;
 let lastStackVersion = -1;
@@ -68,11 +84,26 @@ let lastStackVersion = -1;
 // tower: if the tower has moved, Perform restacks it first.
 let baseMinutes = 0;
 let baseMoves = 0;
-let baseDiscs = []; // the disc carried by every move, for the incense
+let baseDiscs = []; // the disc carried by every move
 let journey = []; // pegs the whole tower has arrived on
 let lastFull = 0; // the peg the whole tower last stood on
 let performed = []; // scroll ids performed since the reset
 let restackTimer = null; // a fresh tower is being set out before a performance
+
+// ------------------------------------------------------------------ events
+// The abbot's scripts wait on these: 'stamped', 'perform', 'solved'.
+
+const listeners = new Map();
+function emit(event, value) {
+  for (const fn of [...(listeners.get(event) || [])]) fn(value);
+}
+function once(event, fn) {
+  if (!listeners.has(event)) listeners.set(event, new Set());
+  const set = listeners.get(event);
+  const handler = (value) => { set.delete(handler); fn(value); };
+  set.add(handler);
+  return () => set.delete(handler);
+}
 
 const sky = createSky(els.sky);
 const board = createBoard(els.board);
@@ -84,12 +115,25 @@ const desk = createDesk(els.scrolls, els.tray, {
   },
   onPerform: (id) => startPerformance(id),
   onMessage: (text) => showBanner(text, 'info'),
+  onStamp: () => emit('stamped'),
   isReferenced: (id) => {
     const drafts = Object.values(store.levels).map((r) => r.draft || []);
     return [...store.library.map((s) => s.marks), ...drafts].some((list) => list.some((m) => m.t === 'call' && m.rite === id));
   },
 });
-const incense = createIncense(els.incense);
+const speaker = createSpeaker({ root: els.speaker });
+const director = createDirector({
+  speaker,
+  game: {
+    once,
+    reveal: (...names) => reveal(...names),
+    point,
+    unpoint,
+    curtainText,
+    curtainLift,
+    dawn,
+  },
+});
 
 const draftOf = (lvl) => (record(lvl.id).draft ||= []);
 const startPeg = () => PEG_INDEX[level.from];
@@ -98,29 +142,186 @@ const targetPeg = () => PEG_INDEX[level.to];
 // ------------------------------------------------------------------ level screen
 
 function openLevel(id) {
+  director.cancel();
+  unpoint();
+  speaker.clear();
+  els.skip.hidden = true;
   cancelRestack();
   if (perf) { perf = null; setRunning(false); }
   level = LEVELS.find((l) => l.id === id) || LEVELS[0];
   store.current = level.id;
   saveStore();
   desk.load(level, store.library, draftOf(level));
-  els.book.textContent = level.book;
   els.title.textContent = level.title;
-  els.intro.innerHTML = level.intro.map((p) => `<p>${p}</p>`).join('');
-  els.goal.innerHTML = `<span class="goal-label">Goal</span> ${level.goal}`;
-  els.note.innerHTML = level.note || '';
-  els.note.hidden = !level.note;
+  els.goal.innerHTML = level.goal;
   els.hint.hidden = true;
   els.hint.textContent = level.hint;
   els.hintBtn.hidden = !level.hint;
   hideBanner();
   resetScene();
+  revealed = baseReveals();
   renderSeals();
   closeSelect();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
+// Open a lesson because the player chose it: the abbot explains it.
+function goTo(id) {
+  openLevel(id);
+  greet();
+}
+
+// What the abbot says on arriving at the current lesson, if anything.
+function greet() {
+  const rec = record(level.id);
+  if (level === LEVELS[0] && !store.seen.lesson) {
+    director.run('lesson', firstLesson).then((done) => {
+      if (!done) return;
+      store.seen.lesson = true;
+      rec.heard = true;
+      saveStore();
+    });
+    return;
+  }
+  if (!rec.done && !rec.heard) playIntro();
+}
+
+function playIntro() {
+  if (director.running) return;
+  els.skip.hidden = false;
+  director.run('intro', levelIntro, level).then((done) => {
+    els.skip.hidden = true;
+    if (done) markHeard();
+  });
+}
+
+function markHeard() {
+  record(level.id).heard = true;
+  saveStore();
+}
+
+// ------------------------------------------------------------------ revealing
+// Each piece of the interface appears once the abbot has introduced it.
+
+const LESSON_UI = ['board', 'goal', 'desk', 'parchment', 'stamps', 'perform'];
+const BOOK_UI = [...LESSON_UI, 'lessons', 'next', 'seals', 'hint'];
+const ALL_UI = [...BOOK_UI, 'reset'];
+let revealed = new Set();
+
+// What a player arriving at the current lesson has already been shown.
+function baseReveals() {
+  const set = new Set();
+  const add = (list) => list.forEach((n) => set.add(n));
+  if (SOLVE || LEVELS.indexOf(level) > 0) add(BOOK_UI);
+  else if (store.seen.lesson) add([...LESSON_UI, 'lessons', 'next']);
+  if (store.seen.reset || SOLVE) set.add('reset');
+  if (Object.values(store.levels).some((r) => r.done)) set.add('lessons');
+  return set;
+}
+
+function reveal(...names) {
+  for (const n of names) revealed.add(n);
+  if (names.includes('reset') && !store.seen.reset) {
+    store.seen.reset = true;
+    saveStore();
+  }
+  applyReveals();
+}
+
+// Darken everything but one element, which glows and is the only thing that
+// can be pressed (the abbot is pointing at it).
+function point(...selectors) {
+  unpoint();
+  if (selectors.includes('#lookBtn')) els.look.hidden = false;
+  for (const s of selectors) document.querySelector(s)?.classList.add('spotlit');
+  document.body.classList.add('dimmed', 'pointing');
+}
+
+function unpoint() {
+  document.querySelectorAll('.spotlit').forEach((el) => el.classList.remove('spotlit'));
+  els.look.hidden = true;
+  document.body.classList.remove('dimmed', 'pointing');
+}
+
+function applyReveals() {
+  document.querySelectorAll('[data-reveal]').forEach((el) => el.classList.toggle('shown', revealed.has(el.dataset.reveal)));
+  for (const n of ALL_UI) document.body.classList.toggle(`show-${n}`, revealed.has(n));
+  // Once a lesson is finished, the way on stays open.
+  els.next.hidden = !record(level.id).done || LEVELS.indexOf(level) === LEVELS.length - 1;
+}
+
+// ------------------------------------------------------------------ the opening
+
+function playOpening() {
+  revealed = new Set();
+  applyReveals();
+  dawnAnim = null;
+  worldMinutes = DAWN_FROM;
+  dirty = true;
+  els.curtain.hidden = false;
+  els.skip.hidden = false;
+  director.run('opening', opening).then((done) => { if (done) afterOpening(); });
+}
+
+function afterOpening() {
+  els.skip.hidden = true;
+  els.curtain.hidden = true;
+  els.curtain.classList.remove('lifting');
+  els.curtainText.classList.remove('on');
+  dawnAnim = null;
+  worldMinutes = 0;
+  dirty = true;
+  store.seen.opening = true;
+  saveStore();
+  revealed = baseReveals();
+  applyReveals();
+  greet();
+}
+
+function curtainText(text, instant) {
+  els.curtain.hidden = false;
+  els.curtain.classList.remove('lifting');
+  els.curtainText.textContent = text;
+  if (instant) return Promise.resolve();
+  requestAnimationFrame(() => requestAnimationFrame(() => els.curtainText.classList.add('on')));
+  return new Promise((resolve) => {
+    setTimeout(() => els.curtainText.classList.remove('on'), 3600);
+    setTimeout(resolve, 5200);
+  });
+}
+
+function curtainLift(ms) {
+  els.curtain.style.setProperty('--lift', `${ms}ms`);
+  els.curtain.classList.add('lifting');
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      els.curtain.hidden = true;
+      els.curtain.classList.remove('lifting');
+      resolve();
+    }, ms);
+  });
+}
+
+// The sun comes up over the sea while the curtain lifts.
+function dawn(ms) {
+  if (!ms) { dawnAnim = null; worldMinutes = 0; dirty = true; return; }
+  dawnAnim = { t0: performance.now(), ms, from: worldMinutes };
+}
+
+els.skip.addEventListener('click', () => {
+  const running = director.running;
+  director.cancel();
+  els.skip.hidden = true;
+  if (running === 'opening') {
+    speaker.clear();
+    afterOpening();
+  } else if (running === 'intro') {
+    speaker.leave();
+    markHeard();
+  }
+});
+
 function resetScene() {
+  board.setRoles('ABC'.indexOf(level.from), 'ABC'.indexOf(level.to));
   tower = createTower(level.n, startPeg());
   board.setTower(tower);
   worldMinutes = 0;
@@ -133,8 +334,6 @@ function resetScene() {
   performed = [];
   setResetPulse(false);
   desk.clearMarks();
-  incense.reset(level.seals?.minutes ?? 2 ** (level.n + 1) - level.n - 2);
-  updateStats(0);
   dirty = true;
 }
 
@@ -143,18 +342,12 @@ function renderSeals() {
   const rec = record(level.id);
   const parts = [];
   if (s.parchment) parts.push(`<span class="seal-goal ${rec.parchment ? 'earned' : ''}"><span class="seal-icon">✒</span> Parchment: ${s.parchment} mark${s.parchment === 1 ? '' : 's'} or fewer</span>`);
-  if (s.minutes) parts.push(`<span class="seal-goal ${rec.incense ? 'earned' : ''}"><span class="seal-icon">♨</span> Incense: ${s.minutes} minute${s.minutes === 1 ? '' : 's'} or less</span>`);
+  if (s.moves) parts.push(`<span class="seal-goal ${rec.moves ? 'earned' : ''}"><span class="seal-icon">⚬</span> Moves: ${s.moves} or fewer</span>`);
   els.seals.innerHTML = parts.join('');
-  // Once a commission is finished, the way on stays open.
-  els.next.hidden = !rec.done || LEVELS.indexOf(level) === LEVELS.length - 1;
+  applyReveals();
 }
 
-function updateStats(moves) {
-  els.moves.textContent = formatCount(moves);
-  els.elapsed.textContent = formatDuration(worldMinutes);
-}
-
-// ------------------------------------------------------------------ banner & modal
+// ------------------------------------------------------------------ banner
 
 function showBanner(message, kind = 'info') {
   els.banner.className = `banner ${kind}`;
@@ -166,42 +359,10 @@ function hideBanner() {
   els.banner.hidden = true;
 }
 
-// A blocking modal can only be closed with one of its buttons.
-function showModal(html, { blocking = false } = {}) {
-  els.modal.querySelector('.modal-card').innerHTML = html;
-  els.modal.dataset.blocking = blocking ? 'yes' : '';
-  els.modal.hidden = false;
-  els.modal.querySelector('button.primary')?.focus();
-}
-
-function closeModal() {
-  els.modal.hidden = true;
-}
-
-els.modal.addEventListener('click', (e) => {
-  const act = e.target.closest('[data-act]')?.dataset.act;
-  if ((e.target === els.modal && !els.modal.dataset.blocking) || act === 'stay') closeModal();
-  if (act === 'look') {
-    closeModal();
-    setResetPulse(true);
-  }
-  if (act === 'reset') {
-    closeModal();
-    hideBanner();
-    resetScene();
-  }
-  if (act === 'next') {
-    closeModal();
-    const i = LEVELS.indexOf(level);
-    if (i < LEVELS.length - 1) openLevel(LEVELS[i + 1].id);
-    else openSelect();
-  }
-});
-
 // ------------------------------------------------------------------ performing
 
 function setRunning(running) {
-  els.stop.hidden = !running;
+  els.stop.hidden = !running || !revealed.has('reset');
   desk.setDisabled(running);
 }
 
@@ -254,13 +415,14 @@ function beginPerformance(scrollId, used) {
   const total = countMoves(program);
   const estimate = total === null ? 60 : Number(total) * 2;
   const natural = estimate * MS_PER_MINUTE;
-  const rate = (natural > MAX_RUN_MS ? estimate / MAX_RUN_MS : 1 / MS_PER_MINUTE) * SPEEDS[speedIndex];
+  const rate = natural > MAX_RUN_MS ? estimate / MAX_RUN_MS : 1 / MS_PER_MINUTE;
   perf = new StepPerformance({ program, tower, target: targetPeg(), rate });
   perf.lastFull = lastFull;
   performed.push(scrollId);
   lastStackVersion = -1;
   setRunning(true);
   desk.setPerforming(used.length > 1 ? used.map((s) => s.id) : []);
+  emit('perform');
 }
 
 // Stopping keeps the tower as it is; a disc in the monks' hands goes back.
@@ -275,8 +437,6 @@ function stopPerformance() {
   setRunning(false);
   desk.setPerforming(null);
   desk.mark('current', null);
-  updateStats(baseMoves);
-  incense.update(baseDiscs, null);
   if (baseMoves) setResetPulse(true);
   dirty = true;
 }
@@ -290,18 +450,16 @@ function absorb(p) {
   worldMinutes = baseMinutes;
 }
 
-// A performance that didn't finish the commission. The card is the only
+// A performance that didn't finish the lesson. The card is the only
 // thing the player can use until they choose: look at the tower as it stands,
 // or reset it.
 function showSetback(heading, message) {
-  showModal(`
-    <p class="modal-kicker">${level.title}</p>
-    <h2>${heading}</h2>
-    <p>${message}</p>
-    <div class="modal-actions">
-      <button data-act="look" class="secondary">Look at the tower</button>
-      <button data-act="reset" class="primary">Reset the tower</button>
-    </div>`, { blocking: true });
+  reveal('reset');
+  setResetPulse(true);
+  const detail = { heading, message };
+  // The first lesson's script deals with it itself, so the lesson carries on.
+  if (director.running === 'lesson') emit('setback', detail);
+  else director.run('setback', setback, detail);
 }
 
 function finishPerformance() {
@@ -314,8 +472,6 @@ function finishPerformance() {
   absorb(finished);
   tower = finished.tower;
   board.setTower(tower);
-  updateStats(baseMoves);
-  incense.update(baseDiscs, null);
 
   if (!r.ok) {
     if (r.error.ref) desk.mark('error', r.error.ref);
@@ -340,10 +496,13 @@ function finishPerformance() {
     showSetback('Not there yet', `The scroll is finished, but the tower isn’t standing on peg ${level.to}.`);
     return;
   }
-  celebrate();
+  // In the first lesson the abbot does the congratulating.
+  const quietly = director.running === 'lesson';
+  celebrate(quietly);
+  emit('solved');
 }
 
-function celebrate() {
+function celebrate(quietly = false) {
   const rec = record(level.id);
   const firstTime = !rec.done;
   rec.done = true;
@@ -356,28 +515,21 @@ function celebrate() {
     rec.parchment = rec.parchment || ok;
     results.push(`<li class="${ok ? 'earned' : ''}"><span class="seal-icon">✒</span> Seal of Parchment: ${used} mark${used === 1 ? '' : 's'} <small>(aim: ${s.parchment} or fewer)</small></li>`);
   }
-  if (s.minutes) {
-    const ok = baseMinutes <= s.minutes;
-    rec.incense = rec.incense || ok;
-    results.push(`<li class="${ok ? 'earned' : ''}"><span class="seal-icon">♨</span> Seal of Incense: ${formatDuration(baseMinutes)} <small>(aim: ${s.minutes} or less)</small></li>`);
+  if (s.moves) {
+    const ok = baseMoves <= s.moves;
+    rec.moves = rec.moves || ok;
+    results.push(`<li class="${ok ? 'earned' : ''}"><span class="seal-icon">⚬</span> Seal of the Bell: ${baseMoves} move${baseMoves === 1 ? '' : 's'} <small>(aim: ${s.moves} or fewer)</small></li>`);
   }
   saveStore();
   renderSeals();
+  if (quietly) return;
 
   const i = LEVELS.indexOf(level);
   const last = i === LEVELS.length - 1;
-  showModal(`
-    <p class="modal-kicker">${level.book}</p>
-    <h2>${level.title}</h2>
-    <p class="modal-stats">${formatCount(baseMoves)} move${baseMoves === 1 ? '' : 's'} · ${formatDuration(baseMinutes)}</p>
-    <p>${level.success}</p>
-    ${results.length ? `<ul class="seal-results">${results.join('')}</ul>` : ''}
-    ${firstTime && !last ? `<p class="unlocked">Unlocked: <b>${LEVELS[i + 1].title}</b></p>` : ''}
-    ${last ? '<p class="unlocked">That’s every commission so far. More are being written.</p>' : ''}
-    <div class="modal-actions">
-      <button data-act="stay" class="secondary">Stay here</button>
-      <button data-act="next" class="primary">${last ? 'All commissions' : 'Next commission →'}</button>
-    </div>`);
+  const lines = [level.success + (results.length ? `<ul class="seal-results">${results.join('')}</ul>` : '')];
+  if (firstTime && !last) lines.push(`Your next lesson is ready: <b>${LEVELS[i + 1].title}</b>.`);
+  if (last) lines.push('That’s every lesson so far. More are being written.');
+  director.run('praise', praise, lines);
 }
 
 // ------------------------------------------------------------------ frame loop
@@ -390,14 +542,12 @@ function tick(dt) {
   board.setTower(perf.tower);
   const f = perf.flight;
   if (f) board.setMoving(f.disc, f.from, f.to, f.p);
-  incense.update(perf.discs.length ? baseDiscs.concat(perf.discs) : baseDiscs, f ? { disc: f.disc, p: f.p } : null);
   if (perf.stackVersion !== lastStackVersion) {
     lastStackVersion = perf.stackVersion;
     desk.showStack(perf.stack.length > 1 ? [...perf.stack] : []);
   }
   if (f && perf.msPerMinute() >= 120) desk.mark('current', f.ref);
   else desk.mark('current', null);
-  updateStats(baseMoves + perf.moves);
   if (perf.done) finishPerformance();
   dirty = true;
 }
@@ -405,14 +555,22 @@ function tick(dt) {
 function paint() {
   const info = sky.render(worldMinutes, perf ? rateNow : 0);
   board.setTime(worldMinutes, info);
-  els.caption.textContent = formatClock(worldMinutes, (rateNow * 1000) / MIN_PER_YEAR);
 }
 
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(64, now - last);
   last = now;
+  if (dawnAnim && !perf) {
+    const p = Math.min(1, (now - dawnAnim.t0) / dawnAnim.ms);
+    worldMinutes = dawnAnim.from * (1 - (1 - (1 - p) ** 3));
+    if (p >= 1) dawnAnim = null;
+    dirty = true;
+  }
   tick(dt);
+  const burnt = (Date.now() - store.incenseLit) % BURN_CYCLE;
+  if (burnt < BURNERS * BURN_MS) board.setIncense(burnt / BURN_MS);
+  else board.setIncense(BURNERS, (burnt - BURNERS * BURN_MS) / REFILL_MS);
   if (dirty) {
     paint();
     dirty = !!perf;
@@ -423,29 +581,28 @@ function frame(now) {
 // ------------------------------------------------------------------ controls
 
 els.stop.addEventListener('click', () => { cancelRestack(); stopPerformance(); });
+els.look.addEventListener('click', () => {
+  els.look.hidden = true;
+  emit('look');
+});
+
 els.reset.addEventListener('click', () => {
+  emit('reset');
   cancelRestack();
   if (perf) { perf = null; setRunning(false); desk.setPerforming(null); }
   hideBanner();
   resetScene();
 });
 
-function setSpeed(i) {
-  const next = Math.max(0, Math.min(SPEEDS.length - 1, i));
-  const factor = SPEEDS[next] / SPEEDS[speedIndex];
-  speedIndex = next;
-  els.speed.textContent = `${SPEEDS[speedIndex]}×`;
-  if (perf) perf.rate *= factor;
-}
-els.slower.addEventListener('click', () => setSpeed(speedIndex - 1));
-els.faster.addEventListener('click', () => setSpeed(speedIndex + 1));
-els.next.addEventListener('click', () => openLevel(LEVELS[LEVELS.indexOf(level) + 1].id));
+els.next.addEventListener('click', () => goTo(LEVELS[LEVELS.indexOf(level) + 1].id));
 els.hintBtn.addEventListener('click', () => { els.hint.hidden = !els.hint.hidden; });
+els.againBtn.addEventListener('click', () => { if (!director.running) playIntro(); });
 
 // ------------------------------------------------------------------ level select
 
 function renderSelect() {
-  let html = '<div class="select-card"><div class="select-head"><h2>Commissions</h2><button data-act="close" class="icon" aria-label="Close">✕</button></div>';
+  let html = '<div class="select-card"><div class="select-head"><h2>Lessons</h2><button data-act="close" class="icon" aria-label="Close">✕</button></div>'
+    + '<p class="select-intro">Every lesson the abbot has given you. Choose the next one when you’re ready, or return to any you’ve finished and try it again.</p>';
   let book = '';
   LEVELS.forEach((l, i) => {
     if (l.book !== book) {
@@ -455,7 +612,7 @@ function renderSelect() {
     }
     const rec = store.levels[l.id] || {};
     const open = unlocked(i);
-    const badges = [rec.parchment ? '<span title="Seal of Parchment">✒</span>' : '', rec.incense ? '<span title="Seal of Incense">♨</span>' : ''].join('');
+    const badges = (rec.parchment ? '<span title="Seal of Parchment">✒</span>' : '') + (rec.moves ? '<span title="Seal of the Bell">⚬</span>' : '');
     html += `
       <button class="level-card${open ? '' : ' locked'}${rec.done ? ' done' : ''}${l.id === level?.id ? ' current' : ''}" ${open ? `data-level="${l.id}"` : 'disabled'} aria-label="${open ? '' : 'Locked: '}${l.title}">
         <span class="level-num">${open ? i + 1 : '🔒'}</span>
@@ -463,13 +620,14 @@ function renderSelect() {
         <span class="level-state">${rec.done ? `<span class="done-mark">✓</span>${badges}` : open ? 'Not yet performed' : 'Locked'}</span>
       </button>`;
   });
-  html += '</div><button data-act="reset-progress" class="link forget">Forget all progress and scrolls</button></div>';
+  html += '</div><p class="select-foot"><button data-act="opening" class="link">Watch the opening again</button><button data-act="reset-progress" class="link forget">Forget all progress and scrolls</button></p></div>';
   els.select.innerHTML = html;
 }
 
 function openSelect() {
   renderSelect();
   els.select.hidden = false;
+  emit('book');
 }
 
 function closeSelect() {
@@ -480,25 +638,34 @@ els.levelsBtn.addEventListener('click', openSelect);
 els.select.addEventListener('click', (e) => {
   const button = e.target.closest('button');
   if (e.target === els.select || button?.dataset.act === 'close') closeSelect();
-  if (button?.dataset.level) openLevel(button.dataset.level);
-  if (button?.dataset.act === 'reset-progress' && confirm('Forget every commission, seal and scroll in the library?')) {
+  if (button?.dataset.level) goTo(button.dataset.level);
+  if (button?.dataset.act === 'opening') {
+    openLevel(LEVELS[0].id);
+    playOpening();
+  }
+  if (button?.dataset.act === 'reset-progress' && confirm('Forget every lesson, seal and scroll in the library?')) {
     Object.assign(store, freshStore());
     store.library.length = 0;
     saveStore();
     openLevel(LEVELS[0].id);
+    playOpening();
   }
 });
 
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
-  if (!els.modal.dataset.blocking) closeModal();
   closeSelect();
 });
 
+// Resizing the canvas wipes it, and this runs after the frame has painted, so
+// repaint at once. Otherwise the sky is blank for every frame the stage is
+// changing size (the desk sliding in or out).
 new ResizeObserver(() => {
   sky.resize();
-  dirty = true;
-}).observe(els.scene);
+  const w = els.stage.clientWidth;
+  if (w) sky.setTowerX((board.pegScreenX(0) + board.pegScreenX(1)) / 2 / w);
+  paint();
+}).observe(els.stage);
 
 // ------------------------------------------------------------------ start
 
@@ -512,9 +679,21 @@ function firstLevel() {
 // Developer options: ?level=<id> opens any level (even a locked one);
 // adding &solve loads its known solution into a throwaway library, performs
 // it, and fast-forwards &at=<ms> of real time.
+// ?say=<n> skips the first n of the abbot's lines, to look at a moment of the
+// opening or the first lesson.
 const requested = params.get('level');
-openLevel(requested && LEVELS.some((l) => l.id === requested) ? requested : firstLevel());
-if (EPHEMERAL && SOLUTIONS[level.id]) {
+if (params.has('say')) director.fastForward(Number(params.get('say')) || 0);
+if (requested && LEVELS.some((l) => l.id === requested)) {
+  openLevel(requested);
+  if (!SOLVE) greet();
+} else if (!store.seen.opening) {
+  openLevel(LEVELS[0].id);
+  playOpening();
+} else {
+  openLevel(firstLevel());
+  greet();
+}
+if (SOLVE && SOLUTIONS[level.id]) {
   const sol = JSON.parse(JSON.stringify(SOLUTIONS[level.id]));
   store.library.push(...sol.library);
   draftOf(level).push(...sol.draft);

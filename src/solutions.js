@@ -1,4 +1,4 @@
-// Intended solutions for each commission: the library to have, the sheet,
+// Intended solutions for each lesson: the library to have, the sheet,
 // and the scrolls to perform in order. Used by the tests (every level must be
 // solvable within its seals) and by the developer URL option
 // ?level=<id>&solve&at=<ms>, which loads a solution and fast-forwards.

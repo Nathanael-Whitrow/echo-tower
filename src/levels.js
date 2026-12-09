@@ -1,16 +1,19 @@
-// Commissions from the abbot.
+// Lessons from the abbot.
 //
 // goal:          what must be done, shown in its own box
 // from / to:     the peg the tower starts on, and the peg it must end on
-// moves:         instruction stones available, e.g. ['AB', 'AC']; all six when omitted
+// moves:         instruction stamps available, e.g. ['AB', 'AC']; all six when omitted
 // route:         every peg the whole tower must arrive on, in order
 // naming:        sheets can be named and kept in the library
 // references:    library scrolls can be tucked into other scrolls
 // singleScroll:  the goal must be reached by one scroll (always true now that
 //                every performance starts from a fresh tower; kept for the text)
 // capacity:      the most marks a scroll may hold
-// seals:         { parchment, minutes } targets. Parchment counts every mark on the
-//                performed scroll and on the scrolls tucked into it.
+// seals:         { parchment, moves } targets. Parchment counts every mark on the
+//                performed scroll and on the scrolls tucked into it. Moves counts
+//                the discs the monks carried. In Book I one mark is one move, so
+//                only Book II, where a tucked scroll can stand for many moves,
+//                has a moves seal. (Nothing ever measures time.)
 //
 // Every performance starts from a fresh tower on the `from` peg.
 
@@ -28,13 +31,12 @@ export const LEVELS = [
     to: 'B',
     moves: ['AB'],
     intro: [
-      'Welcome, apprentice. In this monastery we don’t carry the discs ourselves. We write instructions on parchment, and the monks carry them out.',
-      'Each instruction is a stone. This one says <b>A→B</b>: “carry the top disc from peg A to peg B.” Drag the stone onto the parchment to write it, then press <b>Perform</b>.',
-      'Carrying a disc takes time. Watch the incense under the window.',
+      'We never move the discs with our own hands. We write on parchment, and the monks do exactly what is written.',
+      'Each instruction is carved on a stamp. This one says <b>A→B</b>: “carry the top disc from peg A to peg B.” Press it onto the parchment, then press <b>Perform</b>.',
     ],
-    hint: 'Drag the A→B stone from the tray onto the sheet of parchment.',
-    success: 'A monk bows, lifts the disc in both hands and carries it across. One minute of incense.',
-    seals: { parchment: 1, minutes: 1 },
+    hint: 'Drag the A→B stamp onto the sheet of parchment, or tap it.',
+    success: 'A monk bows, lifts the disc in both hands and carries it across.',
+    seals: { parchment: 1 },
   },
   {
     id: 'second-bell',
@@ -46,12 +48,13 @@ export const LEVELS = [
     to: 'C',
     moves: ['AB', 'AC'],
     intro: [
-      'This disc belongs on peg C, and you have a new stone: <b>A→C</b>.',
-      'You could go by way of B, but that’s two moves, and two minutes of incense instead of one.',
+      'This disc belongs on peg C, and you have a new stamp: <b>A→C</b>.',
+      'You could go by way of B, but that’s two marks on the parchment instead of one.',
+      'Parchment is precious. The shortest scrolls earn a seal.',
     ],
-    hint: 'One stone is enough.',
-    success: 'Straight there, in a single minute.',
-    seals: { parchment: 1, minutes: 1 },
+    hint: 'One stamp is enough.',
+    success: 'Straight there, in a single carry.',
+    seals: { parchment: 1 },
   },
   {
     id: 'two-discs',
@@ -64,12 +67,12 @@ export const LEVELS = [
     moves: ['AB', 'AC', 'BC'],
     intro: [
       'Now there are two discs. Remember the oldest rule: <b>a larger disc may never rest on a smaller one.</b>',
-      'The larger disc is heavier. It needs two monks, and two minutes to carry.',
-      'Bring both discs to peg C. You have a new stone, <b>B→C</b>.',
+      'The larger disc is heavier. It takes two monks to carry.',
+      'Bring both discs to peg C. You have a new stamp, <b>B→C</b>.',
     ],
     hint: 'The small disc is in the way. Move it to B first.',
-    success: 'Four minutes: the small disc moved twice, and the big one once.',
-    seals: { parchment: 3, minutes: 4 },
+    success: 'The small disc moved twice, and the big one once.',
+    seals: { parchment: 3 },
   },
   {
     id: 'backwards',
@@ -81,11 +84,11 @@ export const LEVELS = [
     to: 'A',
     intro: [
       'The pilgrims changed their minds. They want the tower back on peg A.',
-      'Going backwards needs three new stones: <b>C→B</b>, <b>C→A</b> and <b>B→A</b>. You now have all six.',
+      'Going backwards needs three new stamps: <b>C→B</b>, <b>C→A</b> and <b>B→A</b>. You now have all six.',
     ],
     hint: 'Do what you did last time, in the other direction: get the small disc out of the way onto B first.',
     success: 'Back where it started.',
-    seals: { parchment: 3, minutes: 4 },
+    seals: { parchment: 3 },
   },
   {
     id: 'pilgrims',
@@ -97,11 +100,10 @@ export const LEVELS = [
     to: 'C',
     intro: [
       'A tower of three discs stands on peg A. The pilgrims would like it on peg C when they return from their walk.',
-      'They’ll be back before the incense burns very far.',
     ],
     hint: 'Before the biggest disc can go to C, the two smaller discs must be waiting on B.',
-    success: 'Eleven minutes. The pilgrims return to find their tower on peg C.',
-    seals: { parchment: 7, minutes: 11 },
+    success: 'The pilgrims return to find their tower on peg C.',
+    seals: { parchment: 7 },
   },
   {
     id: 'one-scroll',
@@ -123,7 +125,7 @@ export const LEVELS = [
     note: 'New: type a name at the top of the sheet to keep it. Drag a scroll from the shelf onto a sheet to tuck it in: when the monks reach it, they fetch that scroll and follow it before carrying on.',
     hint: 'A scroll tucked into another takes up one mark of parchment, however long it is.',
     success: 'The whole festival on one scroll. Watch how the monks fetch each scroll from the shelf and return.',
-    seals: { parchment: 15, minutes: 24 },
+    seals: { parchment: 15, moves: 18 },
   },
   {
     id: 'short-strips',
@@ -142,8 +144,8 @@ export const LEVELS = [
       'The pilgrims’ three-disc tower must get from A to C, on one scroll the monks can follow by themselves.',
     ],
     hint: 'Seven moves won’t fit on one strip. Are any of the scrolls already on the shelf useful here?',
-    success: 'Eleven minutes, from short strips. Each strip is small, but together they carry the whole tower.',
-    seals: { minutes: 11 },
+    success: 'Each strip is small, but together they carry the whole tower.',
+    seals: { moves: 7 },
   },
   {
     id: 'four-discs',
@@ -162,8 +164,8 @@ export const LEVELS = [
       'The library is growing.',
     ],
     hint: 'Your last strip for three discs had a small tower, one disc, and a small tower. Could a four-disc strip look the same?',
-    success: 'Twenty-six minutes. Look along the shelf: how many of your strips have the same shape?',
-    seals: { minutes: 26 },
+    success: 'Look along the shelf: how many of your strips have the same shape?',
+    seals: { moves: 15 },
   },
 ];
 

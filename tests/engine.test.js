@@ -7,7 +7,7 @@ import { optimalMoves, optimalMinutes, optimalStateAt, optimalStackAt } from '..
 import { formatDuration, formatCount, formatClock, bearers } from '../src/engine/time.js';
 import { LEVELS, PEG_INDEX } from '../src/levels.js';
 import { SOLUTIONS } from '../src/solutions.js';
-import { buildProgram, parchmentUsed, scrollsUsed, trayStones, wouldLoop } from '../src/program.js';
+import { buildProgram, parchmentUsed, scrollsUsed, trayStamps, wouldLoop } from '../src/program.js';
 
 const log = globalThis.print ?? console.log;
 let passed = 0;
@@ -207,7 +207,7 @@ test('every level has a solution that earns its seals', () => {
       for (const sc of used) if (sc.marks.length > level.capacity) throw new Error(`${level.id}: ${sc.id} too long`);
     }
     // the sheet written in this level only uses stones from this level's tray
-    const tray = trayStones(level).map((t) => t.from + t.to);
+    const tray = trayStamps(level).map((t) => t.from + t.to);
     for (const mk of draft) {
       if (mk.t === 'move' && !tray.includes(mk.from + mk.to)) throw new Error(`${level.id}: stone ${mk.from}→${mk.to} not in tray`);
       if (mk.t === 'call' && !level.references) throw new Error(`${level.id}: tucks in a scroll before that's allowed`);

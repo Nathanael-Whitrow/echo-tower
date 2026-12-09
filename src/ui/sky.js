@@ -1,6 +1,12 @@
-// The window: a painted landscape driven entirely by elapsed monastery time.
-// When time passes too fast to see individual days (or years), the cycle
-// blurs into its average so the screen never strobes.
+// The view from the monastery: an ink-wash painting, looking down a long
+// valley from the mountain top, out over the plains to the sea. Everything is
+// driven by elapsed monastery time. When time passes too fast to see
+// individual days (or years), the cycle blurs into its average so the screen
+// never strobes.
+//
+// Layers, back to front: sky (sun, moon, stars), the sea, the plains and river,
+// the valley's flanks (far to near, ink dissolving into mist), the ledge with
+// the Great Tower, then the monastery's own roof eave and a pine branch.
 
 import { MIN_PER_DAY, MIN_PER_YEAR, START_HOUR, START_YEAR_FRAC } from '../engine/time.js';
 
@@ -9,29 +15,39 @@ const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 const mixPair = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t)];
 const css = (c, alpha = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${alpha})`;
 
-// [top, horizon]
+// [top, horizon]: washes of colour on rice paper
 const SKY = {
-  night: [[8, 12, 34], [30, 40, 78]],
-  dawn: [[78, 86, 150], [246, 166, 108]],
-  day: [[92, 156, 218], [206, 230, 246]],
-  blur: [[44, 62, 112], [150, 150, 170]],
-  dying: [[30, 8, 10], [120, 40, 30]],
-  void: [[1, 1, 4], [4, 4, 10]],
+  night: [[20, 24, 40], [46, 52, 72]],
+  dawn: [[176, 178, 196], [244, 210, 176]],
+  day: [[200, 212, 216], [242, 236, 220]],
+  blur: [[120, 126, 144], [196, 192, 188]],
+  dying: [[60, 20, 18], [150, 70, 50]],
+  void: [[2, 2, 5], [6, 6, 12]],
 };
 
-// Ground, foliage, snow cover (0–1), blossom.
+// Plains, pine needles, snow on the peaks (0–1), blossom.
 const SEASON_LOOK = [
-  { ground: [118, 158, 86], foliage: [128, 178, 92], snow: 0.25, blossom: 1 }, // spring
-  { ground: [92, 138, 64], foliage: [58, 118, 52], snow: 0.12, blossom: 0 }, // summer
-  { ground: [158, 128, 70], foliage: [206, 118, 46], snow: 0.2, blossom: 0 }, // autumn
-  { ground: [226, 230, 238], foliage: [104, 96, 86], snow: 0.7, blossom: 0 }, // winter
+  { ground: [176, 190, 150], foliage: [70, 92, 64], snow: 0.3, blossom: 1 }, // spring
+  { ground: [160, 180, 128], foliage: [52, 78, 50], snow: 0.15, blossom: 0 }, // summer
+  { ground: [196, 172, 120], foliage: [74, 80, 52], snow: 0.25, blossom: 0 }, // autumn
+  { ground: [222, 224, 226], foliage: [58, 64, 58], snow: 0.75, blossom: 0 }, // winter
 ];
-const AVERAGE_SEASON = {
-  ground: [148, 160, 120],
-  foliage: [124, 128, 80],
-  snow: 0.32,
-  blossom: 0,
-};
+const AVERAGE_SEASON = { ground: [188, 190, 156], foliage: [62, 78, 56], snow: 0.36, blossom: 0 };
+
+// The valley's flanks, far to near. base: where the flank meets the valley
+// floor (fraction of height). amp: height of the flank at the screen edge.
+// reach: how far in from the edge the flank runs. ink: colour at the ridge.
+const FLANKS = [
+  { base: 0.47, amp: 0.2, reach: 0.5, ink: [150, 156, 162], fade: 0.12 },
+  { base: 0.56, amp: 0.3, reach: 0.44, ink: [118, 124, 130], fade: 0.16 },
+  { base: 0.7, amp: 0.42, reach: 0.38, ink: [80, 84, 88], fade: 0.22 },
+  { base: 0.94, amp: 0.6, reach: 0.31, ink: [42, 44, 46], fade: 0.3 },
+];
+
+// Where the Great Tower stands, in fractions of the scene.
+// x is the middle peg, as a fraction of the width; the app moves it to sit
+// between the first two practice pegs, so the two towers never line up.
+export const GREAT_TOWER = { x: 0.4, base: 0.53, height: 0.2, spacing: 0.034 };
 
 function seeded(seed) {
   let s = seed;
@@ -41,34 +57,40 @@ function seeded(seed) {
   };
 }
 
-function ridge(rand, points, roughness) {
+function noise(rand, points, roughness) {
   const out = [];
-  for (let i = 0; i <= points; i++) out.push(rand());
-  // smooth a little so the ridge looks like a mountain, not noise
+  for (let i = 0; i <= points; i++) out.push(rand() - 0.5);
   for (let pass = 0; pass < roughness; pass++) {
     for (let i = 1; i < out.length - 1; i++) out[i] = (out[i - 1] + out[i] * 2 + out[i + 1]) / 4;
   }
   return out;
 }
 
+const sample = (arr, t) => {
+  const f = clamp(t) * (arr.length - 1);
+  const i = Math.min(arr.length - 2, Math.floor(f));
+  return arr[i] + (arr[i + 1] - arr[i]) * (f - i);
+};
+
 export function createSky(canvas) {
   const ctx = canvas.getContext('2d');
   const rand = seeded(42);
-  const stars = Array.from({ length: 140 }, () => ({
-    x: rand(), y: rand() * 0.62, r: rand() * 1.3 + 0.3, vx: (rand() - 0.5) * 0.6, tw: rand() * 6,
+  const stars = Array.from({ length: 160 }, () => ({
+    x: rand(), y: rand() * 0.9, r: rand() * 1.3 + 0.3, vx: (rand() - 0.5) * 0.6, tw: rand() * 6,
   }));
-  const far = ridge(rand, 24, 2);
-  const near = ridge(rand, 16, 3);
+  const flankNoise = FLANKS.map(() => [noise(rand, 22, 2), noise(rand, 22, 2)]);
+  const shimmer = Array.from({ length: 26 }, () => ({ x: rand(), y: rand(), len: 0.02 + rand() * 0.06 }));
   let width = 0;
   let height = 0;
+  let towerX = GREAT_TOWER.x;
 
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const rect = canvas.getBoundingClientRect();
     width = rect.width;
     height = rect.height;
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
+    canvas.width = Math.max(1, Math.round(width * dpr));
+    canvas.height = Math.max(1, Math.round(height * dpr));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
@@ -77,7 +99,8 @@ export function createSky(canvas) {
     if (!width) resize();
     const w = width;
     const h = height;
-    const horizon = h * 0.7;
+    if (!w || !h) return { elev: 0, theta: 0, light: 1, blurDay: 0, sunGone: 0 };
+    const horizon = h * 0.34;
     const years = minutes / MIN_PER_YEAR;
     const daysPerSec = (rate * 1000) / MIN_PER_DAY;
     const yearsPerSec = (rate * 1000) / MIN_PER_YEAR;
@@ -106,11 +129,17 @@ export function createSky(canvas) {
     sky = mixPair(sky, SKY.night, sunGone);
     sky = mixPair(sky, SKY.void, sunGone * starFade);
 
-    let light = clamp((elev + 0.3) / 0.6, 0.3, 1);
+    let light = clamp((elev + 0.3) / 0.6, 0.28, 1);
     light = light * (1 - blurDay) + 0.68 * blurDay;
     light = light * (1 - sunGone) + 0.22 * sunGone;
     light *= 1 - 0.1 * starFade * sunGone;
 
+    const mist = sky[1];
+    const night = [18, 22, 36];
+    // ink in this light: darker and bluer at night
+    const shade = (c) => mix(c, night, (1 - light) * 0.75);
+
+    // --- sky
     const grad = ctx.createLinearGradient(0, 0, 0, horizon);
     grad.addColorStop(0, css(sky[0]));
     grad.addColorStop(1, css(sky[1]));
@@ -131,38 +160,34 @@ export function createSky(canvas) {
       }
     }
 
-    // --- sun and moon
-    const arcX = (t) => w * 0.5 - Math.cos(t) * w * 0.46;
-    const arcY = (t) => horizon - Math.sin(t) * horizon * 0.82;
+    // --- sun (a vermilion seal on the sky) and moon
+    const arcX = (t) => w * 0.5 - Math.cos(t) * w * 0.42;
+    const arcY = (t) => horizon - Math.sin(t) * horizon * 0.8;
     if (blurDay > 0.05 && sunGone < 1) {
-      ctx.strokeStyle = `rgba(255,230,170,${0.28 * blurDay * (1 - sunGone)})`;
+      ctx.strokeStyle = `rgba(214,96,60,${0.22 * blurDay * (1 - sunGone)})`;
       ctx.lineWidth = 10 + sunGiant * 40;
       ctx.beginPath();
-      ctx.ellipse(w * 0.5, horizon, w * 0.46, horizon * 0.82, 0, Math.PI, 2 * Math.PI);
+      ctx.ellipse(w * 0.5, horizon, w * 0.42, horizon * 0.8, 0, Math.PI, 2 * Math.PI);
       ctx.stroke();
     }
     if (blurDay < 0.95) {
       const a = 1 - blurDay;
       if (sunGone < 1) {
-        const r = 13 + sunGiant * 70;
-        const sunColor = mix([255, 228, 150], [230, 70, 40], sunGiant);
-        ctx.fillStyle = css(sunColor, a * (1 - sunGone));
-        ctx.shadowColor = css(sunColor, 0.8);
-        ctx.shadowBlur = 24;
+        const r = Math.max(11, Math.min(w, h) * 0.032) + sunGiant * 70;
+        const sunColor = mix([206, 72, 46], [230, 60, 30], sunGiant);
+        ctx.fillStyle = css(sunColor, a * (1 - sunGone) * 0.92);
         ctx.beginPath();
         ctx.arc(arcX(theta), arcY(theta), r, 0, Math.PI * 2);
         ctx.fill();
-        ctx.shadowBlur = 0;
       }
       if (sunGone < 0.5) {
-        ctx.fillStyle = `rgba(236,236,226,${a * 0.9 * (1 - sunGone * 2)})`;
+        ctx.fillStyle = `rgba(240,236,222,${a * 0.85 * (1 - sunGone * 2)})`;
         ctx.beginPath();
-        ctx.arc(arcX(theta + Math.PI), arcY(theta + Math.PI), 8, 0, Math.PI * 2);
+        ctx.arc(arcX(theta + Math.PI), arcY(theta + Math.PI), Math.max(7, Math.min(w, h) * 0.02), 0, Math.PI * 2);
         ctx.fill();
       }
     }
     if (sunGone > 0) {
-      // the sun's leftover white dwarf, slowly cooling
       ctx.fillStyle = `rgba(220,225,255,${sunGone * (1 - starFade) * 0.8})`;
       ctx.beginPath();
       ctx.arc(w * 0.72, horizon * 0.35, 2, 0, Math.PI * 2);
@@ -198,86 +223,247 @@ export function createSky(canvas) {
       look.snow = look.snow + (0.9 - look.snow) * sunGone;
     }
 
-    const shade = (c) => c.map((v) => v * light);
-    const haze = (c, t) => mix(shade(c), sky[1], t);
-
-    // --- mountains (they wear down over millions of years)
-    const drawRidge = (profile, baseY, amp, color, snowColor, snowAmount) => {
-      const pts = profile.map((v, i) => [(i / (profile.length - 1)) * w, baseY - v * amp]);
-      ctx.fillStyle = css(color);
+    // --- the sea, a pale band on the horizon with glints of light
+    const seaH = h * 0.03;
+    const sea = shade(mix(mist, [150, 168, 180], 0.4));
+    ctx.fillStyle = css(sea);
+    ctx.fillRect(0, horizon, w, seaH);
+    ctx.strokeStyle = css(mix(mist, [255, 250, 236], 0.6), 0.5 * light);
+    ctx.lineWidth = 1;
+    for (const g of shimmer) {
+      const y = horizon + 2 + g.y * (seaH - 4);
       ctx.beginPath();
-      ctx.moveTo(0, horizon + 2);
+      ctx.moveTo(g.x * w, y);
+      ctx.lineTo((g.x + g.len) * w, y);
+      ctx.stroke();
+    }
+
+    // --- the plains, fading into mist toward the sea, and a river winding down to it
+    const plainTop = horizon + seaH;
+    const plains = ctx.createLinearGradient(0, plainTop, 0, h);
+    plains.addColorStop(0, css(shade(mix(look.ground, mist, 0.75))));
+    plains.addColorStop(0.5, css(shade(mix(look.ground, mist, 0.35))));
+    plains.addColorStop(1, css(shade(look.ground)));
+    ctx.fillStyle = plains;
+    ctx.fillRect(0, plainTop, w, h - plainTop);
+    ctx.strokeStyle = css(mix(sea, [235, 238, 236], 0.4), 0.85);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let i = 0; i <= 40; i++) {
+      const t = i / 40; // 0 at the sea, 1 at the bottom
+      const x = w * (0.5 + 0.07 * Math.sin(t * 9 + 1) * t + 0.02 * Math.sin(t * 23));
+      const y = plainTop + (h - plainTop) * t * t;
+      ctx.lineWidth = 1 + t * 6;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // --- the valley's flanks: ink at the ridge, dissolving into mist below.
+    // They wear down over millions of years.
+    const ridgeScale = 1 - 0.55 * erosion;
+    const ridgeAt = (k, side, x) => {
+      const f = FLANKS[k];
+      const reach = f.reach * w;
+      const d = side === 0 ? x : w - x; // distance from this flank's screen edge
+      const t = clamp(1 - d / reach);
+      const n = sample(flankNoise[k][side], d / reach);
+      return f.base * h - f.amp * h * ridgeScale * (Math.pow(t, 1.5) + n * 0.35 * t);
+    };
+    // One layer is both flanks and the valley floor between them, brushed as a
+    // single wash: dark ink along the ridge, fading to nothing below.
+    const drawLayer = (k) => {
+      const f = FLANKS[k];
+      const pts = [];
+      const steps = 96;
+      for (let i = 0; i <= steps; i++) {
+        const x = (i / steps) * w;
+        pts.push([x, Math.min(ridgeAt(k, 0, x), ridgeAt(k, 1, x))]);
+      }
+      const top = Math.min(...pts.map((p) => p[1]));
+      const floor = f.base * h;
+      const ink = shade(f.ink);
+      const g = ctx.createLinearGradient(0, top, 0, floor + h * f.fade);
+      const reachTop = (floor - top) / (floor + h * f.fade - top);
+      g.addColorStop(0, css(ink));
+      g.addColorStop(reachTop * 0.7, css(mix(ink, mist, 0.35), 0.96));
+      g.addColorStop(reachTop, css(mix(ink, mist, 0.7), 0.55));
+      g.addColorStop(1, css(mix(ink, mist, 0.9), 0));
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(0, h);
       for (const [x, y] of pts) ctx.lineTo(x, y);
-      ctx.lineTo(w, horizon + 2);
+      ctx.lineTo(w, h);
       ctx.closePath();
       ctx.fill();
-      if (snowAmount > 0.02) {
-        const top = Math.min(...pts.map((p) => p[1]));
-        const line = top + (baseY - top) * snowAmount;
+      if (look.snow > 0.02) {
+        // snow lies on the high ground, whitest on the far peaks
         ctx.save();
         ctx.clip();
-        ctx.fillStyle = css(snowColor, 0.9);
-        ctx.fillRect(0, 0, w, line);
+        const depth = (floor - top) * look.snow * (1 - k * 0.2);
+        const sg = ctx.createLinearGradient(0, top, 0, top + depth);
+        const snow = mix([246, 246, 244], night, (1 - light) * 0.6);
+        sg.addColorStop(0, css(snow, 0.85));
+        sg.addColorStop(1, css(snow, 0));
+        ctx.fillStyle = sg;
+        ctx.fillRect(0, top, w, depth);
         ctx.restore();
       }
     };
-    const ridgeScale = 1 - 0.55 * erosion;
-    drawRidge(far, horizon, h * 0.42 * ridgeScale, haze([96, 104, 128], 0.45), haze([240, 244, 250], 0.35), look.snow * 0.8);
-    drawRidge(near, horizon, h * 0.3 * ridgeScale, haze([70, 82, 76], 0.18), haze([236, 240, 246], 0.15), look.snow * 0.55);
-
-    // --- the monastery on the near ridge (rebuilt, enlarged and ruined over the centuries)
-    if (years < 1e6) {
-      const peak = near.indexOf(Math.max(...near.slice(4, 12)));
-      const bx = (peak / (near.length - 1)) * w;
-      const by = horizon - near[peak] * h * 0.3 * ridgeScale;
-      const era = years < 300 ? 0 : (Math.floor(years / 250) * 2654435761) % 3;
-      ctx.fillStyle = css(shade([60, 40, 36]));
-      if (era === 2) {
-        ctx.fillRect(bx - 10, by - 6, 4, 6);
-        ctx.fillRect(bx + 2, by - 9, 3, 9);
-        ctx.fillRect(bx - 12, by - 2, 24, 2);
-      } else {
-        const big = era === 1 ? 1.5 : 1;
-        ctx.fillRect(bx - 9 * big, by - 8 * big, 18 * big, 8 * big);
-        ctx.beginPath();
-        ctx.moveTo(bx - 13 * big, by - 8 * big);
-        ctx.lineTo(bx, by - 15 * big);
-        ctx.lineTo(bx + 13 * big, by - 8 * big);
-        ctx.fill();
-        if (light < 0.6) {
-          ctx.fillStyle = `rgba(255,190,90,${(0.6 - light) * 1.6})`;
-          ctx.fillRect(bx - 2, by - 5 * big, 4, 3);
-        }
-      }
+    for (let k = 0; k < FLANKS.length; k++) {
+      drawLayer(k);
+      if (k === 2) drawGreatTower(w, h, light, shade, mist, FLANKS[2].ink);
     }
 
-    // --- foreground ground and trees
-    ctx.fillStyle = css(shade(look.ground));
-    ctx.fillRect(0, horizon, w, h - horizon);
-    const tree = (x, scale) => {
-      const baseY = horizon + 6;
-      ctx.fillStyle = css(shade([84, 60, 44]));
-      ctx.fillRect(x - 3 * scale, baseY - 34 * scale, 6 * scale, 34 * scale);
-      const fol = css(shade(look.foliage), 1 - (look.snow > 0.6 ? 0.55 : 0));
-      ctx.fillStyle = fol;
-      for (const [dx, dy, r] of [[0, -46, 20], [-14, -36, 15], [14, -36, 15], [0, -30, 16]]) {
-        ctx.beginPath();
-        ctx.arc(x + dx * scale, baseY + dy * scale, r * scale, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      if (look.blossom > 0.05) {
-        ctx.fillStyle = `rgba(250,190,205,${look.blossom * light})`;
-        const br = seeded(Math.round(x));
-        for (let k = 0; k < 14; k++) {
-          ctx.fillRect(x + (br() - 0.5) * 44 * scale, baseY + (-60 + br() * 40) * scale, 3, 3);
-        }
-      }
-    };
-    tree(w * 0.06, Math.max(0.7, h / 320));
-    tree(w * 0.95, Math.max(0.6, h / 360));
+    // --- the monastery itself: a pine branch and the roof's eave frame the view
+    drawPine(w, h, shade(look.foliage), look);
+    drawEave(w, h, shade([34, 28, 26]), light);
 
     return { elev, theta, light, blurDay, sunGone };
   }
 
-  return { render, resize };
+  // The Great Tower: sixty-four golden discs on the first of three tall pegs,
+  // standing on a ledge further down the mountain.
+  function drawGreatTower(w, h, light, shade, mist, rockInk) {
+    const G = GREAT_TOWER;
+    const unit = Math.min(w, h * 1.6);
+    const baseY = G.base * h;
+    const gap = G.spacing * unit;
+    const x0 = towerX * w - gap * 1.05;
+    const pegH = G.height * h;
+    // a spire of rock rising out of the valley mist, cut flat on top
+    const rock = shade(rockInk);
+    const spire = ctx.createLinearGradient(0, baseY, 0, baseY + h * 0.34);
+    spire.addColorStop(0, css(rock));
+    spire.addColorStop(0.45, css(mix(rock, mist, 0.35), 0.95));
+    spire.addColorStop(1, css(mix(rock, mist, 0.85), 0));
+    ctx.fillStyle = spire;
+    const left = x0 - gap * 1.3;
+    const right = x0 + gap * 3.4;
+    const jag = seeded(7);
+    ctx.beginPath();
+    ctx.moveTo(left, baseY);
+    ctx.lineTo(right, baseY);
+    for (let i = 1; i <= 8; i++) { // down the right side, narrowing
+      const t = i / 8;
+      ctx.lineTo(right - gap * (0.9 * t + (jag() - 0.3) * 0.5), baseY + h * 0.36 * t);
+    }
+    for (let i = 8; i >= 1; i--) { // back up the left side
+      const t = i / 8;
+      ctx.lineTo(left + gap * (0.7 * t + (jag() - 0.3) * 0.5), baseY + h * 0.36 * t);
+    }
+    ctx.closePath();
+    ctx.fill();
+    // a few brushed cracks down its face
+    ctx.strokeStyle = css(mix(rock, [10, 10, 12], 0.4), 0.5);
+    ctx.lineWidth = Math.max(1, gap * 0.05);
+    for (const fx of [0.22, 0.55, 0.8]) {
+      const x = left + (right - left) * fx;
+      ctx.beginPath();
+      ctx.moveTo(x, baseY + 3);
+      ctx.quadraticCurveTo(x + gap * 0.25, baseY + h * 0.06, x - gap * 0.1, baseY + h * 0.13);
+      ctx.stroke();
+    }
+    ctx.fillStyle = css(mix(rock, mist, 0.45));
+    ctx.fillRect(left, baseY - 1.5, right - left, 3);
+
+    // three pegs
+    const pegW = Math.max(2, unit * 0.004);
+    ctx.fillStyle = css(shade([40, 30, 26]));
+    for (let p = 0; p < 3; p++) ctx.fillRect(x0 + gap * p * 1.05 - pegW / 2, baseY - pegH, pegW, pegH);
+
+    // sixty-four discs, largest at the bottom
+    const n = 64;
+    const stackH = pegH * 0.86;
+    const dh = stackH / n;
+    const maxW = gap * 1.0;
+    const minW = gap * 0.16;
+    const gold = mix([168, 120, 30], [236, 190, 80], light);
+    for (let i = 0; i < n; i++) {
+      const dw = maxW - ((maxW - minW) * i) / (n - 1);
+      const y = baseY - (i + 1) * dh;
+      ctx.fillStyle = css(i % 2 ? gold : mix(gold, [120, 80, 20], 0.18));
+      ctx.fillRect(x0 - dw / 2, y, dw, Math.max(1, dh - (dh > 3 ? 0.6 : 0)));
+    }
+    // a soft glint down one side
+    ctx.fillStyle = `rgba(255,240,200,${0.25 * light})`;
+    ctx.beginPath();
+    ctx.moveTo(x0 - maxW * 0.32, baseY);
+    ctx.lineTo(x0 - minW * 0.2, baseY - stackH);
+    ctx.lineTo(x0 - minW * 0.05, baseY - stackH);
+    ctx.lineTo(x0 - maxW * 0.18, baseY);
+    ctx.fill();
+  }
+
+  // A pine branch reaching in from the top right, brushed in clusters of needles.
+  function drawPine(w, h, foliage, look) {
+    const s = Math.min(w, h) / 700;
+    const ox = w;
+    const oy = h * 0.04;
+    ctx.strokeStyle = css(mix(foliage, [30, 24, 20], 0.6));
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 9 * s;
+    ctx.beginPath();
+    ctx.moveTo(ox + 10, oy - 10 * s);
+    ctx.bezierCurveTo(ox - 90 * s, oy + 20 * s, ox - 150 * s, oy + 10 * s, ox - 250 * s, oy + 60 * s);
+    ctx.stroke();
+    ctx.lineWidth = 4 * s;
+    ctx.beginPath();
+    ctx.moveTo(ox - 120 * s, oy + 18 * s);
+    ctx.quadraticCurveTo(ox - 150 * s, oy + 60 * s, ox - 140 * s, oy + 100 * s);
+    ctx.stroke();
+    const clusters = [[-40, 0, 1], [-95, 12, 1.1], [-160, 18, 1], [-215, 44, 0.9], [-260, 62, 0.75], [-140, 96, 0.85], [-150, 52, 0.8]];
+    for (const [cx, cy, k] of clusters) {
+      const x = ox + cx * s;
+      const y = oy + cy * s;
+      ctx.fillStyle = css(foliage, 0.9);
+      ctx.beginPath();
+      ctx.ellipse(x, y, 38 * s * k, 14 * s * k, -0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = css(mix(foliage, [20, 24, 18], 0.4), 0.8);
+      ctx.lineWidth = 1.4 * s;
+      for (let j = -5; j <= 5; j++) {
+        ctx.beginPath();
+        ctx.moveTo(x + j * 6 * s * k, y - 2 * s);
+        ctx.lineTo(x + j * 8 * s * k, y + 16 * s * k);
+        ctx.stroke();
+      }
+      if (look.snow > 0.55) {
+        ctx.fillStyle = `rgba(248,248,246,${(look.snow - 0.55) * 2})`;
+        ctx.beginPath();
+        ctx.ellipse(x, y - 6 * s * k, 30 * s * k, 6 * s * k, -0.15, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (look.blossom > 0.05) {
+        ctx.fillStyle = `rgba(232,150,160,${look.blossom * 0.7})`;
+        const br = seeded(Math.round(cx * 7 + 999));
+        for (let b = 0; b < 4; b++) ctx.fillRect(x + (br() - 0.5) * 60 * s, y + (br() - 0.5) * 20 * s, 3 * s, 3 * s);
+      }
+    }
+  }
+
+  // The underside of the hall's roof, its corner turned up at the left.
+  function drawEave(w, h, ink, light) {
+    const depth = Math.max(22, h * 0.055);
+    ctx.fillStyle = css(ink);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(w * 0.62, 0);
+    ctx.lineTo(w * 0.62, depth * 0.55);
+    ctx.quadraticCurveTo(w * 0.3, depth * 1.05, w * 0.1, depth * 0.95);
+    ctx.quadraticCurveTo(w * 0.03, depth * 0.9, 0, depth * 0.3);
+    ctx.closePath();
+    ctx.fill();
+    // rafter ends along the edge
+    ctx.fillStyle = css(mix(ink, [120, 50, 36], 0.4 * light));
+    for (let x = w * 0.06; x < w * 0.6; x += Math.max(18, w * 0.026)) {
+      const t = x / (w * 0.62);
+      const y = depth * (0.95 - 0.38 * Math.pow(t, 1.6)) + (x < w * 0.1 ? -depth * 0.4 * (1 - x / (w * 0.1)) : 0);
+      ctx.beginPath();
+      ctx.arc(x, y - 4, Math.max(2.5, depth * 0.08), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  return { render, resize, setTowerX: (x) => { towerX = x; } };
 }

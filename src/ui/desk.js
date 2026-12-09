@@ -1,10 +1,10 @@
-// The writing desk: a tray of instruction stones, the library shelf of named
-// scrolls, and a fresh sheet of parchment at the bottom.
+// The writing desk: a rack of carved instruction stamps, the library shelf of
+// named scrolls, and a fresh sheet of parchment at the bottom.
 //
-//   drag a stone onto a sheet              → write that instruction in ink, exactly there
-//   drag ink along a sheet                 → reorder
-//   drag ink off the sheet (or onto the
-//     stone tray)                          → scrape it off
+//   drag a stamp onto a sheet              → press that instruction there, exactly
+//   drag a mark along a sheet              → reorder
+//   drag a mark off the sheet (or onto
+//     the stamp rack)                      → scrape it off
 //   name the fresh sheet (once taught)     → it joins the shelf; a new sheet appears
 //   drag a shelf scroll by its handle      → reorder the shelf, or (once taught) drop it
 //                                            onto a sheet to tuck it in there
@@ -14,7 +14,7 @@
 //
 // Pointer events throughout, so mouse, touch and pen behave the same.
 
-import { DRAFT, trayStones, allScrolls, newScrollId, wouldLoop } from '../program.js';
+import { DRAFT, trayStamps, allScrolls, newScrollId, wouldLoop } from '../program.js';
 
 const DRAG_THRESHOLD = 6;
 const EDGE_SCROLL = 70;
@@ -24,7 +24,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const initial = (name) => esc((name || '?').trim().charAt(0).toUpperCase() || '?');
 const miniScroll = '<span class="mini-scroll" aria-hidden="true"></span>';
 
-export function createDesk(root, trayRoot, { onChange, onPerform, onMessage, isReferenced }) {
+export function createDesk(root, trayRoot, { onChange, onPerform, onMessage, isReferenced, onStamp = () => {} }) {
   let level = null;
   let library = [];
   let draft = [];
@@ -69,7 +69,7 @@ export function createDesk(root, trayRoot, { onChange, onPerform, onMessage, isR
     if (opened) {
       const inked = s.marks.map((mk, i) => markHtml(mk, s.id, i)).join('');
       const slots = cap ? '<span class="slot"></span>'.repeat(Math.max(0, cap - s.marks.length)) : '';
-      const empty = s.marks.length || cap ? '' : '<span class="empty">Drag stones here to write</span>';
+      const empty = s.marks.length || cap ? '' : '<span class="empty">Press stamps here</span>';
       body = `<div class="marks" data-marks="${s.id}">${inked}${slots}${empty}</div>`;
       if (over) body += `<p class="scroll-note">Too long for today’s strips (${s.marks.length} marks).</p>`;
     }
@@ -99,6 +99,19 @@ export function createDesk(root, trayRoot, { onChange, onPerform, onMessage, isR
       </section>`;
   }
 
+  // The stamp rack: one column for each peg a stamp starts from, so a column
+  // keeps its place as new stamps are handed out.
+  function rackHtml() {
+    const stamps = trayStamps(level).map((st, i) => ({ ...st, i }));
+    const cols = ['A', 'B', 'C'].map((peg) => {
+      const list = stamps.filter((st) => st.from === peg).sort((x, y) => x.to.localeCompare(y.to));
+      if (!list.length) return '<div class="stamp-col"></div>';
+      const buttons = list.map((st) => `<button class="stamp" data-drag="stamp" data-index="${st.i}" ${disabled ? 'disabled' : ''} aria-label="Stamp ${st.from} to ${st.to}">${st.from}<span class="arrow">→</span>${st.to}</button>`).join('');
+      return `<div class="stamp-col"><p class="col-label">from ${peg}</p>${buttons}</div>`;
+    });
+    return `<div class="stamp-rack">${cols.join('')}</div>`;
+  }
+
   function render() {
     if (!level) return;
     const list = visibleScrolls();
@@ -109,9 +122,7 @@ export function createDesk(root, trayRoot, { onChange, onPerform, onMessage, isR
     html += scrollHtml(list[list.length - 1]);
     root.innerHTML = html;
     root.classList.toggle('disabled', disabled);
-    trayRoot.innerHTML = `
-      <p class="tray-label">Instruction stones</p>
-      <div class="stones">${trayStones(level).map((st, i) => `<button class="stone" data-drag="stone" data-index="${i}" ${disabled ? 'disabled' : ''} aria-label="Stone ${st.from} to ${st.to}">${st.from}<span class="arrow">→</span>${st.to}</button>`).join('')}</div>`;
+    trayRoot.innerHTML = rackHtml();
     for (const [cls, ref] of marks) applyMark(cls, ref);
     fresh = null;
   }
@@ -132,7 +143,7 @@ export function createDesk(root, trayRoot, { onChange, onPerform, onMessage, isR
   // ---------------------------------------------------------------- drag & drop
 
   function newMarkFor(source) {
-    if (source.kind === 'stone') return { ...trayStones(level)[source.index] };
+    if (source.kind === 'stamp') return { ...trayStamps(level)[source.index] };
     if (source.kind === 'scroll') return { t: 'call', rite: source.scroll };
     return byId(source.scroll).marks[source.index];
   }
@@ -261,8 +272,11 @@ export function createDesk(root, trayRoot, { onChange, onPerform, onMessage, isR
     ghost.classList.toggle('will-reject', !!target?.reject);
     if (ok) showCaret(target);
     else drag.caret?.remove();
-    if (e.clientY < EDGE_SCROLL) window.scrollBy(0, -12);
-    else if (e.clientY > window.innerHeight - EDGE_SCROLL) window.scrollBy(0, 12);
+    const box = root.getBoundingClientRect();
+    if (e.clientX >= box.left && e.clientX <= box.right) {
+      if (e.clientY < box.top + EDGE_SCROLL) root.scrollBy(0, -12);
+      else if (e.clientY > box.bottom - EDGE_SCROLL) root.scrollBy(0, 12);
+    }
   }
 
   const REJECTIONS = {
@@ -293,6 +307,7 @@ export function createDesk(root, trayRoot, { onChange, onPerform, onMessage, isR
       byId(t.scroll).marks.splice(t.index, 0, mark);
       fresh = { scroll: t.scroll, index: t.index };
       changed();
+      if (d.source.kind === 'stamp') onStamp();
     } else if (t?.kind === 'shelf') {
       const from = library.findIndex((s) => s.id === d.source.scroll);
       const [moved] = library.splice(from, 1);
@@ -323,14 +338,14 @@ export function createDesk(root, trayRoot, { onChange, onPerform, onMessage, isR
     const tap = !drag.started;
     const source = drag.source;
     endDrag(true);
-    if (tap && source.kind === 'stone') writeAtEnd(source);
+    if (tap && source.kind === 'stamp') writeAtEnd(source);
   }
 
   function onCancel() {
     if (drag) endDrag(false);
   }
 
-  // Tapping a stone writes it at the end of the fresh sheet (a fallback for
+  // Tapping a stamp presses it at the end of the fresh sheet (a fallback for
   // people who don't drag, and for keyboards).
   function writeAtEnd(source) {
     if (level.capacity && draft.length >= level.capacity) {
@@ -340,6 +355,7 @@ export function createDesk(root, trayRoot, { onChange, onPerform, onMessage, isR
     draft.push(newMarkFor(source));
     fresh = { scroll: DRAFT, index: draft.length - 1 };
     changed();
+    onStamp();
   }
 
   function onPointerDown(e) {
@@ -348,7 +364,7 @@ export function createDesk(root, trayRoot, { onChange, onPerform, onMessage, isR
     if (!el || el.disabled) return;
     e.preventDefault();
     const kind = el.dataset.drag;
-    const source = kind === 'stone'
+    const source = kind === 'stamp'
       ? { kind, index: Number(el.dataset.index) }
       : kind === 'scroll'
         ? { kind, scroll: el.dataset.scroll }
@@ -380,8 +396,8 @@ export function createDesk(root, trayRoot, { onChange, onPerform, onMessage, isR
   trayRoot.addEventListener('pointerdown', onPointerDown);
   trayRoot.addEventListener('click', (e) => {
     if (e.detail !== 0 || disabled) return; // keyboard only; pointer taps are handled above
-    const el = e.target.closest('[data-drag="stone"]');
-    if (el) writeAtEnd({ kind: 'stone', index: Number(el.dataset.index) });
+    const el = e.target.closest('[data-drag="stamp"]');
+    if (el) writeAtEnd({ kind: 'stamp', index: Number(el.dataset.index) });
   });
 
   // ---------------------------------------------------------------- naming, rolling, performing, discarding
