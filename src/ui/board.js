@@ -44,21 +44,161 @@ export function createBoard(svg) {
   el('stop', { offset: '70%', 'stop-color': '#d39f2a' }, gold);
   el('stop', { offset: '100%', 'stop-color': '#9c6f16' }, gold);
 
-  const stone = el('linearGradient', { id: 'terrace', x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
-  el('stop', { offset: '0%', 'stop-color': '#b9b2a4' }, stone);
-  el('stop', { offset: '100%', 'stop-color': '#8e877a' }, stone);
+  // The terrace: packed earth with grass and moss, a low wooden railing along
+  // its far edge with vines climbing over it, and plants in the corners.
+  const earth = el('linearGradient', { id: 'terrace', x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+  el('stop', { offset: '0%', 'stop-color': '#9c8a5e' }, earth);
+  el('stop', { offset: '45%', 'stop-color': '#8a7650' }, earth);
+  el('stop', { offset: '100%', 'stop-color': '#6c5a3c' }, earth);
+  const moss = el('linearGradient', { id: 'moss', x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+  el('stop', { offset: '0%', 'stop-color': 'rgb(88,124,64)', 'stop-opacity': '0.85' }, moss);
+  el('stop', { offset: '100%', 'stop-color': 'rgb(88,124,64)', 'stop-opacity': '0' }, moss);
 
-  // the terrace: paving, and a low railing along its far edge
+  let seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  const LEFT = -400;
+  const RIGHT = 1000;
+
   const terrace = el('g', { class: 'terrace' }, svg);
   el('rect', { x: -2000, y: BACK_Y, width: 4600, height: 400, fill: 'url(#terrace)' }, terrace);
-  for (let x = -2000; x <= 2600; x += 60) {
-    el('line', { x1: x, y1: BACK_Y, x2: 300 + (x - 300) * 2.2, y2: BACK_Y + 120, class: 'paving' }, terrace);
+  // moss creeping out from under the railing
+  el('rect', { x: -2000, y: BACK_Y, width: 4600, height: 16, fill: 'url(#moss)' }, terrace);
+  // The courtyard is laid out in bands, back to front: a planted strip along
+  // the railing (where the incense burns), a stone kerb, raked gravel with
+  // the dais standing in it, another kerb, then a garden strip in front with
+  // a flagstone path leading in.
+  const KERB_TOP = BACK_Y + 13;
+  const KERB_BOT = FLOOR_Y + 46;
+  const PATH_X = 300;
+  const gravel = el('linearGradient', { id: 'gravel', x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+  el('stop', { offset: '0%', 'stop-color': '#d6ccb4' }, gravel);
+  el('stop', { offset: '100%', 'stop-color': '#bfb398' }, gravel);
+  el('rect', { x: -2000, y: KERB_TOP, width: 4600, height: KERB_BOT - KERB_TOP, fill: 'url(#gravel)' }, terrace);
+  // raked lines, gently waving
+  let rake = '';
+  for (let y = KERB_TOP + 5; y < KERB_BOT - 2; y += 4) {
+    rake += `M ${LEFT} ${y}`;
+    for (let x = LEFT; x < RIGHT; x += 40) rake += ` q 10 ${(Math.sin(x * 0.05 + y) * 0.8).toFixed(2)} 20 0 t 20 0`;
+    rake += ' ';
   }
-  for (const y of [BACK_Y + 12, FLOOR_Y + 8, FLOOR_Y + 30]) el('line', { x1: -2000, y1: y, x2: 2600, y2: y, class: 'paving' }, terrace);
+  el('path', { d: rake, class: 'rake' }, terrace);
+  // mossy rocks, each ringed by raked circles
+  const rock = (x, y, size) => {
+    for (let r = size * 2.8; r > size * 1.05; r -= 4) {
+      el('ellipse', { cx: x, cy: y, rx: r, ry: r * 0.32, class: 'rake-ring' }, terrace);
+    }
+    el('path', { d: `M ${x - size} ${y + size * 0.2} q ${size * 0.2} ${-size * 1.1} ${size} ${-size * 1.05} q ${size * 0.9} ${size * 0.1} ${size * 1.05} ${size * 1.05} Z`, class: 'rock' }, terrace);
+    el('path', { d: `M ${x - size * 0.6} ${y - size * 0.55} q ${size * 0.5} ${-size * 0.4} ${size} ${-size * 0.15}`, class: 'rock-moss' }, terrace);
+  };
+  rock(266, KERB_BOT - 13, 10);
+  rock(585, KERB_BOT - 14, 13);
+  rock(40, KERB_BOT - 14, 12);
+  // stone kerbs: a row of dressed blocks along each edge of the gravel
+  const kerb = (y, height) => {
+    for (let x = LEFT; x < RIGHT; x += 24) {
+      el('rect', { x: x + rnd() * 1.5, y, width: 22 + rnd() * 1.5, height, rx: 1, class: 'kerb' }, terrace);
+    }
+  };
+  kerb(KERB_TOP - 1, 4);
+  kerb(KERB_BOT, 6);
+  // the garden strip in front: soft soil, and flagstones leading to the gravel
+  for (let i = 0; i < 40; i++) {
+    const x = LEFT + rnd() * (RIGHT - LEFT);
+    const y = KERB_BOT + 12 + rnd() * 70;
+    el('ellipse', { cx: x, cy: y, rx: 8 + rnd() * 26, ry: 2 + rnd() * 4, class: rnd() < 0.5 ? 'soil-dark' : 'soil-light' }, terrace);
+  }
+  for (let i = 0, y = KERB_BOT + 9; i < 6; i++, y += 15 + i * 2) {
+    const wobble = (rnd() - 0.5) * 6;
+    const wide = 22 + i * 3;
+    el('path', {
+      d: `M ${PATH_X + wobble - wide / 2} ${y} q ${wide / 2} ${-4 - rnd() * 2} ${wide} ${rnd() * 2} q 2 ${5 + i} ${-3} ${8 + i} q ${-wide / 2} ${3} ${-wide + 4} 0 q -4 ${-4 - i / 2} 2 ${-8 - i}`,
+      class: 'flagstone',
+    }, terrace);
+  }
+  // tufts of grass: in the planted strip and the garden, never on the gravel or path
+  const tuft = (x, y, size) => {
+    let d = '';
+    const blades = 4 + Math.floor(rnd() * 4);
+    for (let j = 0; j < blades; j++) {
+      const lean = (rnd() - 0.5) * size * 1.4;
+      const tall = size * (0.6 + rnd() * 0.7);
+      const bx = x + (rnd() - 0.5) * size * 0.8;
+      d += `M ${bx.toFixed(1)} ${y.toFixed(1)} q ${(lean * 0.3).toFixed(1)} ${(-tall * 0.6).toFixed(1)} ${lean.toFixed(1)} ${(-tall).toFixed(1)} `;
+    }
+    el('path', { d, class: rnd() < 0.5 ? 'grass' : 'grass light' }, terrace);
+  };
+  for (let i = 0; i < 110; i++) {
+    const x = LEFT + rnd() * (RIGHT - LEFT);
+    if (rnd() < 0.4) tuft(x, BACK_Y + 4 + rnd() * 8, 5);
+    else if (Math.abs(x - PATH_X) > 26) tuft(x, KERB_BOT + 14 + rnd() * 70, 9);
+  }
+
+  // the railing, with vines along its rails and up its posts
   el('rect', { x: -2000, y: BACK_Y - 30, width: 4600, height: 5, class: 'rail' }, terrace);
   el('rect', { x: -2000, y: BACK_Y - 8, width: 4600, height: 4, class: 'rail' }, terrace);
   for (let x = -2000; x <= 2600; x += 34) el('rect', { x, y: BACK_Y - 30, width: 4, height: 30, class: 'rail' }, terrace);
   el('rect', { x: -2000, y: BACK_Y - 2, width: 4600, height: 3, class: 'rail-shadow' }, terrace);
+  const vines = el('g', { class: 'vines' }, terrace);
+  const leaf = (x, y, size, angle) => el('ellipse', {
+    cx: x, cy: y, rx: size, ry: size * 0.5, transform: `rotate(${angle.toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})`,
+    class: rnd() < 0.3 ? 'leaf light' : 'leaf',
+  }, vines);
+  // a few long runs of vine draped along the top rail
+  for (const [from, to] of [[LEFT, 40], [110, 330], [420, 520], [600, RIGHT]]) {
+    let d = `M ${from} ${BACK_Y - 27}`;
+    for (let x = from; x < to; x += 24) {
+      const sag = 4 + rnd() * 7;
+      d += ` Q ${x + 12} ${BACK_Y - 27 + sag} ${x + 24} ${BACK_Y - 27 + (rnd() - 0.5) * 3}`;
+    }
+    el('path', { d, class: 'vine' }, vines);
+    for (let x = from; x < to; x += 5 + rnd() * 6) leaf(x, BACK_Y - 27 + rnd() * 8, 2.4 + rnd() * 1.8, rnd() * 360);
+    // tendrils hanging down
+    for (let x = from + 10; x < to; x += 30 + rnd() * 40) {
+      const len = 8 + rnd() * 16;
+      el('path', { d: `M ${x} ${BACK_Y - 24} q ${(rnd() - 0.5) * 6} ${len / 2} ${(rnd() - 0.5) * 4} ${len}`, class: 'vine thin' }, vines);
+      for (let t = 4; t < len; t += 4) leaf(x + (rnd() - 0.5) * 3, BACK_Y - 24 + t, 1.8 + rnd(), rnd() * 360);
+    }
+  }
+
+  // shrubs and potted plants in the corners of the terrace
+  const plants = el('g', { class: 'plants' }, terrace);
+  const shrub = (x, y, size) => {
+    for (let j = 0; j < 7; j++) {
+      const cx = x + (rnd() - 0.5) * size * 1.4;
+      const cy = y - size * 0.4 - rnd() * size * 0.7;
+      el('circle', { cx, cy, r: size * (0.35 + rnd() * 0.25), class: j % 3 === 0 ? 'shrub light' : 'shrub' }, plants);
+    }
+  };
+  const pot = (x, y, size) => {
+    el('path', { d: `M ${x - size * 0.6} ${y - size * 0.8} L ${x + size * 0.6} ${y - size * 0.8} L ${x + size * 0.45} ${y} L ${x - size * 0.45} ${y} Z`, class: 'pot' }, plants);
+    el('rect', { x: x - size * 0.68, y: y - size * 0.92, width: size * 1.36, height: size * 0.18, rx: 1, class: 'pot rim' }, plants);
+    for (let j = 0; j < 9; j++) {
+      const a = -Math.PI / 2 + (rnd() - 0.5) * 2.2;
+      const len = size * (0.9 + rnd() * 0.9);
+      const bx = x + (rnd() - 0.5) * size * 0.5;
+      const by = y - size * 0.9;
+      el('path', { d: `M ${bx} ${by} q ${Math.cos(a) * len * 0.3} ${Math.sin(a) * len * 0.7} ${Math.cos(a) * len} ${Math.sin(a) * len}`, class: 'frond' }, plants);
+    }
+  };
+  // the planted strip: shrubs and pots at either end of the row of incense
+  shrub(-40, BACK_Y + 8, 22);
+  shrub(28, BACK_Y + 9, 17);
+  pot(78, BACK_Y + 12, 12);
+  pot(572, BACK_Y + 12, 12);
+  shrub(612, BACK_Y + 9, 18);
+  shrub(660, BACK_Y + 8, 22);
+  // the garden strip: low shrubs either side of the path
+  shrub(PATH_X - 70, KERB_BOT + 30, 12);
+  shrub(PATH_X + 80, KERB_BOT + 34, 14);
+  shrub(-20, KERB_BOT + 30, 24);
+  shrub(630, KERB_BOT + 30, 24);
+  // small flowers in the garden strip
+  for (let i = 0; i < 46; i++) {
+    const x = LEFT + rnd() * (RIGHT - LEFT);
+    if (Math.abs(x - PATH_X) < 24) continue;
+    const y = KERB_BOT + 12 + rnd() * 60;
+    el('circle', { cx: x, cy: y, r: 1.2 + rnd() * 0.8, class: ['flower', 'flower white', 'flower gold'][Math.floor(rnd() * 3)] }, plants);
+  }
 
   // A row of small incense jars at the foot of the railing, each holding a
   // stick at its own slant. One burns at a time, in real time, whatever the
@@ -67,7 +207,7 @@ export function createBoard(svg) {
   const burnerLayer = el('g', { class: 'burners' }, terrace);
   const slant = (i) => ((((i * 7919) % 13) / 12) - 0.5) * 44; // degrees, -22..22, fixed per jar
   for (let i = 0; i < BURNERS; i++) {
-    const x = 30 + (i * (W - 60)) / (BURNERS - 1);
+    const x = 105 + (i * (W - 210)) / (BURNERS - 1); // between the potted plants
     const foot = BACK_Y + 3; // the jar stands against the bottom rail
     const mouth = foot - 8;
     const g = el('g', { class: 'burner' }, burnerLayer);

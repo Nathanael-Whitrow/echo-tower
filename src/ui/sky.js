@@ -27,21 +27,23 @@ const SKY = {
 
 // Plains, pine needles, snow on the peaks (0–1), blossom.
 const SEASON_LOOK = [
-  { ground: [176, 190, 150], foliage: [70, 92, 64], snow: 0.3, blossom: 1 }, // spring
-  { ground: [160, 180, 128], foliage: [52, 78, 50], snow: 0.15, blossom: 0 }, // summer
-  { ground: [196, 172, 120], foliage: [74, 80, 52], snow: 0.25, blossom: 0 }, // autumn
-  { ground: [222, 224, 226], foliage: [58, 64, 58], snow: 0.75, blossom: 0 }, // winter
+  { ground: [150, 186, 120], foliage: [62, 104, 60], snow: 0.3, blossom: 1 }, // spring
+  { ground: [132, 172, 100], foliage: [46, 90, 48], snow: 0.15, blossom: 0 }, // summer
+  { ground: [178, 170, 108], foliage: [88, 96, 52], snow: 0.25, blossom: 0 }, // autumn
+  { ground: [210, 218, 214], foliage: [52, 70, 56], snow: 0.75, blossom: 0 }, // winter
 ];
-const AVERAGE_SEASON = { ground: [188, 190, 156], foliage: [62, 78, 56], snow: 0.36, blossom: 0 };
+const AVERAGE_SEASON = { ground: [160, 182, 124], foliage: [58, 92, 56], snow: 0.36, blossom: 0 };
 
 // The valley's flanks, far to near. base: where the flank meets the valley
 // floor (fraction of height). amp: height of the flank at the screen edge.
 // reach: how far in from the edge the flank runs. ink: colour at the ridge.
+// The far peaks are bare blue-grey rock; nearer, the slopes are forested and
+// the greens deepen. trees: how many trees are dabbed along the flank.
 const FLANKS = [
-  { base: 0.47, amp: 0.2, reach: 0.5, ink: [150, 156, 162], fade: 0.12 },
-  { base: 0.56, amp: 0.3, reach: 0.44, ink: [118, 124, 130], fade: 0.16 },
-  { base: 0.7, amp: 0.42, reach: 0.38, ink: [80, 84, 88], fade: 0.22 },
-  { base: 0.94, amp: 0.6, reach: 0.31, ink: [42, 44, 46], fade: 0.3 },
+  { base: 0.47, amp: 0.2, reach: 0.5, ink: [146, 158, 164], fade: 0.12, trees: 0 },
+  { base: 0.56, amp: 0.3, reach: 0.44, ink: [108, 136, 116], fade: 0.16, trees: 160 },
+  { base: 0.7, amp: 0.42, reach: 0.38, ink: [66, 104, 74], fade: 0.22, trees: 200 },
+  { base: 0.94, amp: 0.6, reach: 0.31, ink: [34, 66, 44], fade: 0.3, trees: 220 },
 ];
 
 // Where the Great Tower stands, in fractions of the scene.
@@ -79,6 +81,11 @@ export function createSky(canvas) {
     x: rand(), y: rand() * 0.9, r: rand() * 1.3 + 0.3, vx: (rand() - 0.5) * 0.6, tw: rand() * 6,
   }));
   const flankNoise = FLANKS.map(() => [noise(rand, 22, 2), noise(rand, 22, 2)]);
+  // Trees on each flank: x along the screen (0–1), how far down the slope
+  // below the ridge (0–1), size, and shape (pointed fir or round broadleaf).
+  const forests = FLANKS.map((f) => Array.from({ length: f.trees }, () => ({
+    x: rand(), down: Math.pow(rand(), 2.4), size: 0.6 + rand() * 0.7, fir: rand() < 0.6, tone: rand(),
+  })));
   const shimmer = Array.from({ length: 26 }, () => ({ x: rand(), y: rand(), len: 0.02 + rand() * 0.06 }));
   let width = 0;
   let height = 0;
@@ -296,11 +303,41 @@ export function createSky(canvas) {
       ctx.lineTo(w, h);
       ctx.closePath();
       ctx.fill();
-      if (look.snow > 0.02) {
-        // snow lies on the high ground, whitest on the far peaks
+      // the forest: dabs of green along the ridge and down the slope
+      const trees = forests[k];
+      if (trees.length) {
+        const scale = h * (0.003 + k * 0.0035);
+        const dark = shade(mix(look.foliage, f.ink, 0.35 + (3 - k) * 0.12));
+        const pale = shade(mix(look.foliage, mist, 0.25 + (3 - k) * 0.15));
+        for (const t of trees) {
+          const x = t.x * w;
+          const ridge = Math.min(ridgeAt(k, 0, x), ridgeAt(k, 1, x));
+          if (ridge > floor - h * 0.01) continue; // only on the slopes
+          const y = ridge + (floor - ridge) * t.down * 0.55 + scale * 0.8;
+          const r = scale * t.size;
+          ctx.fillStyle = css(mix(dark, pale, t.tone * 0.4 + t.down * 0.5), 0.75 - t.down * 0.45);
+          ctx.beginPath();
+          if (t.fir) {
+            ctx.moveTo(x, y - r * 2.4);
+            ctx.lineTo(x + r, y);
+            ctx.lineTo(x - r, y);
+            ctx.closePath();
+          } else {
+            ctx.ellipse(x, y - r * 0.9, r * 1.1, r, 0, 0, Math.PI * 2);
+          }
+          ctx.fill();
+        }
+      }
+      if (look.snow > 0.02 && k < 2) {
+        // snow lies only on the high, bare peaks
         ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(0, h);
+        for (const [x, y] of pts) ctx.lineTo(x, y);
+        ctx.lineTo(w, h);
+        ctx.closePath();
         ctx.clip();
-        const depth = (floor - top) * look.snow * (1 - k * 0.2);
+        const depth = (floor - top) * look.snow * (k === 0 ? 1 : 0.35);
         const sg = ctx.createLinearGradient(0, top, 0, top + depth);
         const snow = mix([246, 246, 244], night, (1 - light) * 0.6);
         sg.addColorStop(0, css(snow, 0.85));
@@ -312,7 +349,7 @@ export function createSky(canvas) {
     };
     for (let k = 0; k < FLANKS.length; k++) {
       drawLayer(k);
-      if (k === 2) drawGreatTower(w, h, light, shade, mist, FLANKS[2].ink);
+      if (k === 2) drawGreatTower(w, h, light, shade, mist, [92, 96, 94]);
     }
 
     // --- the monastery itself: a pine branch and the roof's eave frame the view

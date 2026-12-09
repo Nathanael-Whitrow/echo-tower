@@ -127,10 +127,31 @@ body.show-desk .stage { right: var(--desk-w); }
 #board.shown { transform: none; }
 
 /* board pieces */
-.paving { stroke: rgba(60, 50, 40, 0.22); stroke-width: 1; }
+.soil-dark { fill: rgba(80, 62, 36, 0.1); }
+.soil-light { fill: rgba(196, 180, 130, 0.14); }
+.flower { fill: #d77a8a; }
+.flower.white { fill: #f3eedc; }
+.flower.gold { fill: #e5b843; }
+.rake { fill: none; stroke: rgba(120, 104, 76, 0.32); stroke-width: 0.8; }
+.rake-ring { fill: #cfc4aa; stroke: rgba(120, 104, 76, 0.36); stroke-width: 0.8; }
+.rock { fill: #7d7a70; stroke: #4e4b44; stroke-width: 0.8; }
+.rock-moss { fill: none; stroke: #6a8f45; stroke-width: 2.4; stroke-linecap: round; }
+.kerb { fill: #b4aa94; stroke: rgba(80, 70, 52, 0.45); stroke-width: 0.6; }
+.flagstone { fill: #a9a291; stroke: rgba(70, 62, 48, 0.5); stroke-width: 0.8; }
+.pebble { fill: #a49a86; stroke: rgba(60, 48, 34, 0.35); stroke-width: 0.5; }
+.grass { fill: none; stroke: #5d8a3c; stroke-width: 1.1; stroke-linecap: round; }
+.grass.light { stroke: #86a94e; }
+.vine { fill: none; stroke: #4c6e34; stroke-width: 1.4; stroke-linecap: round; }
+.vine.thin { stroke-width: 0.9; }
+.leaf { fill: #4f8a3a; }
+.leaf.light { fill: #7fae4f; }
+.shrub { fill: #3f6f34; }
+.shrub.light { fill: #5e8f42; }
+.pot { fill: #9a5a3a; stroke: #5c3420; stroke-width: 0.8; }
+.frond { fill: none; stroke: #4f8a3a; stroke-width: 1.6; stroke-linecap: round; }
 .rail { fill: #3a2c22; }
 .rail-shadow { fill: rgba(0, 0, 0, 0.18); }
-.platform { fill: #6f675b; }
+.platform { fill: #7a5a3c; stroke: #5a3f28; stroke-width: 1; }
 .platform-shadow { fill: rgba(0, 0, 0, 0.22); }
 .peg rect { fill: #3b2a20; }
 .peg .peg-cap { fill: #b8902e; }
