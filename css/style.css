@@ -414,6 +414,21 @@ body.dimmed .stage::after, body.dimmed .desk::after { opacity: 1; }
 }
 /* the abbot pointing at one thing: it rises above the dark and glows */
 body.pointing .corner, body.pointing .controls { z-index: 4; }
+body.pointing .goal-card:has(.spotlit) { z-index: 4; }
+body.pointing .tray:has(.spotlit), body.pointing .scrolls:has(.spotlit) { position: relative; z-index: 3; }
+/* lifted above the dark so one stamp can glow; the rest of the tray stays dim */
+body.pointing .tray:has(.spotlit) { box-shadow: inset 0 0 0 999px rgba(12, 8, 5, 0.6); }
+body.pointing .tray:has(.spotlit) :is(.stamp:not(.spotlit), .col-label) { filter: brightness(0.4); }
+.spotlit { outline: 2px solid rgba(240, 160, 40, 0.9); outline-offset: 3px; }
+/* a large piece glows without swelling */
+.scroll.spotlit { animation-name: call-still; }
+/* the next step, in a lesson that brings a new tool */
+.scrolls.coach-keep .scroll.draft .scroll-name:placeholder-shown:not(:focus), .scrolls.coach-tuck .shelf .handle {
+  border-radius: 6px;
+  outline: 2px solid rgba(240, 160, 40, 0.9);
+  animation: call-still 1.3s ease-in-out infinite;
+}
+@keyframes call-still { 50% { box-shadow: 0 0 0 4px rgba(240, 160, 40, 0.7), 0 0 34px 8px rgba(255, 190, 80, 0.45); } }
 .spotlit { animation: call 1.3s ease-in-out infinite; }
 .praise-next { margin: 8px 0 0; font-size: 0.85em; }
 .select-intro { margin: 6px 0 0; color: var(--ink-soft); }
@@ -1042,3 +1057,16 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 
 .select-foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin: 18px 0 0; font-size: 14px; }
 .select-foot .forget { margin: 0; }
+
+/* ---------------------------------------------------------------- a full shelf */
+
+/* names are how players tell scrolls apart, so they get the room */
+.shelf .scroll-head { gap: 4px; }
+.shelf .scroll-head .seal { width: 24px; height: 24px; font-size: 13px; }
+.shelf .scroll-head .handle, .shelf .scroll-head .roll, .shelf .scroll-head .discard { width: 22px; min-width: 0; padding: 0; }
+.shelf .scroll-head .scroll-name { min-width: 0; font-size: 19px; text-overflow: ellipsis; }
+.shelf .scroll-head .perform { padding-left: 12px; padding-right: 12px; font-size: 13px; }
+/* however long the shelf grows, the scroll being written stays in reach */
+@media (min-width: 761px) and (min-height: 600px) {
+  .scrolls > .scroll.draft { position: sticky; bottom: 6px; z-index: 2; }
+}

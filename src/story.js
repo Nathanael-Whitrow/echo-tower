@@ -63,6 +63,8 @@ export function createDirector({ speaker, game }) {
       reveal: (...names) => game.reveal(...names),
       // light up one thing on a darkened screen, the only thing that can be pressed
       point: (...selectors) => game.point(...selectors),
+      // the same, but nothing lit can be pressed yet
+      light: (...selectors) => game.light(...selectors),
       unpoint: () => game.unpoint(),
       curtainText: (text) => cue(run, (done) => { game.curtainText(text, fast > 0).then(done); }),
       curtainLift: (ms) => cue(run, (done) => { game.curtainLift(fast ? 0 : ms).then(done); }),
@@ -176,10 +178,20 @@ export async function praise(c, line, { next = true } = {}) {
   await c.leave();
 }
 
-// Any other lesson: the abbot explains it, then steps aside.
+// Any other lesson: the abbot explains it, then steps aside. A line may
+// introduce a piece of the interface, pointing at it while it's explained.
 export async function levelIntro(c, level) {
   await c.enter();
-  for (const line of level.intro) await c.say(line);
+  for (const line of level.intro) {
+    if (typeof line === 'string') { await c.say(line); continue; }
+    if (line.show) c.reveal(...line.show);
+    if (line.point) c.light(...line.point);
+    await c.say(line.say);
+    if (line.point) c.unpoint();
+  }
   if (level.note) await c.say(level.note);
   await c.leave();
 }
+
+// The pieces of the interface a lesson's intro introduces.
+export const shownBy = (level) => level.intro.flatMap((line) => line.show || []);

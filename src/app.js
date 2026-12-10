@@ -8,7 +8,7 @@ import { StepPerformance } from './ui/performance.js';
 import { createSpeaker } from './ui/speaker.js';
 import { buildProgram, scrollsUsed } from './program.js';
 import { SOLUTIONS } from './solutions.js';
-import { createDirector, opening, firstLesson, levelIntro, setback, praise } from './story.js';
+import { createDirector, opening, firstLesson, levelIntro, setback, praise, shownBy } from './story.js';
 
 const MS_PER_MINUTE = 420; // how long one monastery minute takes on screen, at most
 const MAX_RUN_MS = 22000; // longest a performance should take at 1×
@@ -62,7 +62,7 @@ if (!store.incenseLit) {
 // ?burnt=<ms> winds the incense clock forward, to look at the burners or the refill
 if (params.has('burnt')) store.incenseLit = Date.now() - Number(params.get('burnt'));
 const record = (id) => (store.levels[id] ||= {});
-const unlocked = (i) => i === 0 || !!store.levels[LEVELS[i - 1].id]?.done;
+const unlocked = (i) => i === 0 || !!store.levels[LEVELS[i - 1].id]?.done || !!store.levels[LEVELS[i].id]?.done;
 
 // ------------------------------------------------------------------ state
 
@@ -128,6 +128,7 @@ const director = createDirector({
     once,
     reveal: (...names) => reveal(...names),
     point,
+    light,
     unpoint,
     curtainText,
     curtainLift,
@@ -207,12 +208,19 @@ const BOOK_UI = [...LESSON_UI, 'lessons', 'next', 'seals', 'hint'];
 const ALL_UI = [...BOOK_UI, 'reset'];
 let revealed = new Set();
 
-// What a player arriving at the current lesson has already been shown.
+// What a player arriving at the current lesson has already been shown: the
+// first lesson's pieces, then whatever each lesson's intro introduced, for
+// every lesson before this one, and this one too once its intro is heard.
 function baseReveals() {
   const set = new Set();
   const add = (list) => list.forEach((n) => set.add(n));
-  if (SOLVE || LEVELS.indexOf(level) > 0) add(BOOK_UI);
-  else if (store.seen.lesson) add([...LESSON_UI, 'lessons', 'next']);
+  const at = LEVELS.indexOf(level);
+  if (SOLVE) add(BOOK_UI);
+  else if (at > 0 || store.seen.lesson) add([...LESSON_UI, 'lessons', 'next']);
+  LEVELS.forEach((l, i) => {
+    const rec = store.levels[l.id];
+    if (i < at || (i === at && (rec?.heard || rec?.done))) add(shownBy(l));
+  });
   if (store.seen.reset || SOLVE) set.add('reset');
   if (Object.values(store.levels).some((r) => r.done)) set.add('lessons');
   return set;
@@ -232,14 +240,20 @@ function reveal(...names) {
 function point(...selectors) {
   unpoint();
   if (selectors.includes('#lookBtn')) els.look.hidden = false;
-  for (const s of selectors) document.querySelector(s)?.classList.add('spotlit');
+  for (const s of selectors) document.querySelectorAll(s).forEach((el) => el.classList.add('spotlit'));
   document.body.classList.add('dimmed', 'pointing');
+}
+
+// The same, but only to look at: nothing lit can be pressed yet.
+function light(...selectors) {
+  point(...selectors);
+  document.body.classList.add('look-only');
 }
 
 function unpoint() {
   document.querySelectorAll('.spotlit').forEach((el) => el.classList.remove('spotlit'));
   els.look.hidden = true;
-  document.body.classList.remove('dimmed', 'pointing');
+  document.body.classList.remove('dimmed', 'pointing', 'look-only');
 }
 
 function applyReveals() {
@@ -316,6 +330,8 @@ els.skip.addEventListener('click', () => {
     afterOpening();
   } else if (running === 'intro') {
     speaker.leave();
+    unpoint();
+    reveal(...shownBy(level));
     markHeard();
   }
 });
@@ -387,7 +403,7 @@ function startPerformance(scrollId) {
   if (level.capacity) {
     const long = used.find((s) => s.marks.length > level.capacity);
     if (long) {
-      showBanner(`“${desk.nameOf(long.id)}” is ${long.marks.length} marks long, but today’s strips only hold ${level.capacity}.`, 'warn');
+      showBanner(`“${desk.nameOf(long.id)}” is ${long.marks.length} marks long, but today a scroll only holds ${level.capacity}.`, 'warn');
       return;
     }
   }
@@ -484,7 +500,7 @@ function finishPerformance() {
     const route = level.route;
     const onTrack = journey.every((p, i) => p === route[i]) && journey.length <= route.length;
     if (!onTrack) {
-      showSetback('Off the route', `The festival route is ${route.join(', ')}, but the tower went to ${journey.join(', ')}.`);
+      showSetback('Off the route', `The tower should go to ${route.join(', ')}, but it went to ${journey.join(', ')}.`);
       return;
     }
     if (journey.length < route.length) {
@@ -494,6 +510,10 @@ function finishPerformance() {
     }
   } else if (!isComplete(tower, targetPeg())) {
     showSetback('Not there yet', `The scroll is finished, but the tower isn’t standing on peg ${level.to}.`);
+    return;
+  }
+  if (level.kept && performed[performed.length - 1] === 'draft') {
+    showSetback('Not on the shelf yet', 'That works. Now write a name at the top of your scroll, so the librarian can keep it, and perform it from the shelf.');
     return;
   }
   // In the first lesson the abbot does the congratulating.
@@ -526,7 +546,9 @@ function celebrate(quietly = false) {
 
   const i = LEVELS.indexOf(level);
   const last = i === LEVELS.length - 1;
-  let line = level.success + (results.length ? `<ul class="seal-results">${results.join('')}</ul>` : '');
+  // seals are only talked about once the abbot has introduced them
+  const sealed = results.length && revealed.has('seals');
+  let line = level.success + (sealed ? `<ul class="seal-results">${results.join('')}</ul>` : '');
   if (!last) line += `<p class="praise-next">${firstTime ? 'Your next lesson is ready' : 'The next lesson'}: <b>${LEVELS[i + 1].title}</b>.</p>`;
   else line += '<p class="praise-next">That’s every lesson so far. More are being written.</p>';
   director.run('praise', praise, line, { next: !last });

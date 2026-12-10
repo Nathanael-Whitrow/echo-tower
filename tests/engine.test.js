@@ -195,6 +195,7 @@ test('every level has a solution that earns its seals', () => {
       journey.push(...r.journey);
     }
     eq(tower.pegs[PEG_INDEX[level.to]].length, level.n, `${level.id} solved`);
+    if (level.kept && sol.perform.includes('draft')) throw new Error(`${level.id}: must perform a kept scroll`);
     if (level.route) eq(journey.map((p) => 'ABC'[p]), level.route, `${level.id} route`);
     if (level.seals?.minutes && minutes > level.seals.minutes) throw new Error(`${level.id}: ${minutes} minutes > ${level.seals.minutes}`);
     const performed = sol.perform[sol.perform.length - 1];

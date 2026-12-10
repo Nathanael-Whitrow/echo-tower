@@ -70,14 +70,16 @@ The visuals carry the abstractions, so they're designed with care. **Nothing in 
 ### Stage 1: Instruction stamps
 Each instruction is a carved wooden **stamp** in a rack (`A→B`: "carry the top disc from peg A to peg B"). There are six, one for each move, handed out one at a time in Book I. Dragging a stamp onto your scroll of parchment (or tapping it) **presses** it: it leaves a vermilion impression. Any number of stamps can go on one scroll; a dashed outline after the last impression marks where the next will go. Marks can be dragged along the scroll to reorder them, or off it to scrape them away. Clearing a scroll (or discarding a library scroll, or forgetting all progress) asks first, in place, with no pop-up dialog.
 
-### Stage 2: Naming and the library (from Book II)
-Naming isn't possible in Book I. In *A Scroll of Scrolls*, the tower must go around the pegs twice (B, C, A, B, C, A), which is too much for one scroll. That gives players a reason to name a scroll: the librarian keeps it on **the library shelf**, and a fresh scroll appears. Every shelf scroll can be performed. Scrolls can be dragged by their handle to reorder the shelf, and discarded with ✕. (This used to be its own level, *The Festival*, where players performed shelf scrolls one after another. It was dropped; how naming is taught will be redesigned after the new opening.)
+### Stage 2: Naming and the library
+Playtesters finish Book I, but only just, so Book II climbs gently: **one new idea per lesson**, and each lesson uses something the last one left on the shelf.
 
-### Stage 3: Scrolls within scrolls (its own level)
-In the same level, the abbot wants the festival on **one scroll** the monks can follow by themselves. Now players can drag a shelf scroll onto another scroll, and it's written in as a small rolled-up scroll. During the performance, the scrolls involved unroll and the one being followed glows. The tucked-in scroll waits ("monks away…") until they come back. No scroll may end up containing itself (for now).
+Naming isn't possible in Book I. *The Shelf* teaches it alone, with a tower the player already knows how to move: write a scroll, name it, and perform it from **the library shelf**. Every shelf scroll can be performed. Scrolls can be dragged by their handle to reorder the shelf, and discarded with ✕.
+
+### Stage 3: Scrolls within scrolls
+In *Fetch and Carry* the player drags the scroll they just kept onto a fresh one, where it's written in as a small rolled-up scroll, then finishes by hand. *Twice Around* is practice: each journey is used twice. During a performance, the scrolls involved unroll and the one being followed glows. The tucked-in scroll waits ("monks away…") until they come back. No scroll may end up containing itself (for now).
 
 ### Stage 4: Short strips
-Only short strips remain, and each holds three marks. A three-disc tower (seven moves) no longer fits, but the festival left "Two to B" and "Two from B to C" on the shelf: *a small tower, one disc, a small tower*. With four discs the shelf fills with strips of that same shape, which is the setup for later abstractions.
+The limit on marks per scroll tightens slowly. *The Pilgrims Return* (five marks) needs only the first half of the three-disc tower tucked in. *Short Strips* (three marks) needs both: *a small tower, one disc, a small tower*. *Four Discs* is the same shape again, starting from the three-disc scroll just kept, which is the setup for later abstractions.
 
 ### Later stages (to be redesigned without notation)
 The ideas below still need a design that introduces them as intuitively as the library does. The sketches below use notation only as shorthand for us, not for players.
@@ -187,12 +189,13 @@ Scrolls stamped one mark at a time, with one new stamp at a time:
 4. **The Way Back:** two discs, C to A. Adds `C→B`, `C→A` and `B→A`.
 5. **The Pilgrims' Tower:** three discs, all six stamps.
 
-After each success, the librarian offers to keep the scroll if the player names it.
-
 ### Book II: The Library
-6. **A Scroll of Scrolls:** name scrolls to keep them, then put the whole festival (B, C, A, B, C, A) on one scroll by tucking shelf scrolls in. Use as little parchment as possible.
-7. **Short Strips:** three discs, each scroll holds three marks.
-8. **Four Discs:** still short strips. The shelf grows.
+6. **The Shelf:** two discs, A to B. New: name a scroll to keep it, and perform it from the shelf.
+7. **Fetch and Carry:** two discs to B, then C; four marks per scroll. New: tuck the kept scroll in.
+8. **Twice Around:** B, C, A, B, C, A; six marks per scroll. Each journey is used twice.
+9. **The Pilgrims Return:** three discs, A to C; five marks per scroll.
+10. **Short Strips:** three discs, A to B; three marks per scroll.
+11. **Four Discs:** A to C; three marks per scroll. The one new tool is the Seal of the Bell.
 
 ### Book III: The Unnamed Number (parked: being redesigned without notation)
 The general rite `R(n)`. Unfolding animations and the Echo procession. Missing-base-case and wrong-order puzzles framed as monks getting confused.
@@ -234,7 +237,7 @@ The first time anyone plays, the screen is black except for *"Welcome to the mon
 
 The abbot slides in and explains, a line per tap, that the order exists to move the Great Tower, that none of them will see it finished and none of them minds, and that because no one could remember so many moves, they write instructions for the monks to follow. A **Skip** button sits in the corner, and returning players never see the opening again unless they choose *Watch the opening again* in the Lessons book.
 
-Then the first lesson introduces the interface **one piece at a time**, each piece appearing only when the abbot mentions it: the practice tower, the goal, the desk and parchment, the stamp, and finally Perform. The pegs are full size, far taller than the monks, because a slightly absurd monastery is easier to believe in than a sensible one. After the first success the abbot reveals the book of lessons and the way on. Cloth banners on the pegs mark each lesson's **start** and **end**. They move from lesson to lesson (on The Way Back, *start* hangs on C), while the letters A, B and C stay put: a peg's job is not its name, which is the idea Book II builds on. Seals arrive in the second lesson, and the Reset button arrives with the first setback. A row of small incense burners along the back of the terrace burns one at a time, in real time, on one clock that carries across lessons and visits. When the last one burns out, a monk walks along the row and sets out fresh sticks. Nobody mentions them.
+Then the first lesson introduces the interface **one piece at a time**, each piece appearing only when the abbot mentions it: the practice tower, the goal, the desk and parchment, the stamp, and finally Perform. The pegs are full size, far taller than the monks, because a slightly absurd monastery is easier to believe in than a sensible one. After the first success the abbot reveals the book of lessons and the way on. Cloth banners on the pegs mark each lesson's **start** and **end**. They move from lesson to lesson (on The Way Back, *start* hangs on C), while the letters A, B and C stay put: a peg's job is not its name, which is the idea Book II builds on. The rest of Book I keeps going one piece at a time. Each new stamp is lit up on a darkened screen as the abbot hands it over. Seals arrive in the second lesson. Hints and "Hear it again" are pointed out in the third. Dragging marks to rearrange or remove them comes in the fifth, when scrolls get long. The Reset button arrives with the first setback. A lesson's intro can name the pieces it introduces (`show`) and the ones it points at (`point`) line by line (see `src/levels.js`). Skipping the intro still reveals them. A row of small incense burners along the back of the terrace burns one at a time, in real time, on one clock that carries across lessons and visits. When the last one burns out, a monk walks along the row and sets out fresh sticks. Nobody mentions them.
 
 While the abbot talks, the rest of the screen darkens and only the speech box moves things on. Lines that ask the player to *do* something leave the screen bright. Every later lesson opens with the abbot reading its instructions and stepping aside. *Hear it again* on the goal card brings the abbot back.
 
@@ -296,7 +299,7 @@ python3 tools/serve.py          # then open http://localhost:8000
 index.html
 css/style.css
 src/
-├── app.js               # wiring: levels, revealing, performing, modals, frame loop
+├── app.js               # wiring: levels, revealing, performing, frame loop
 ├── story.js             # the abbot's scripts (opening, first lesson, intros) and their director
 ├── levels.js            # the lessons (text, scrolls, palette, seals)
 ├── solutions.js         # intended solutions (tests + developer shortcut)
@@ -322,7 +325,7 @@ tests/
 
 ## Prototype Status
 
-**Playable:** Books I and II (8 lessons):
+**Playable:** Books I and II (11 lessons):
 - The opening (curtain, sunrise, the abbot, the Great Tower) and a guided first lesson that reveals the interface piece by piece.
 - A full-screen ink-wash scene with the interface laid over it. The desk slides in from the right, or up from the bottom on phones.
 - Carved stamps that leave vermilion impressions on the parchment. Drag to stamp, reorder or scrape off, with mouse or touch.

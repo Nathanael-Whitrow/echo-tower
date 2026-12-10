@@ -77,13 +77,13 @@ export function createDesk(root, trayRoot, { onChange, onPerform, onMessage, isR
       // shows there's room for the next one.
       const next = isDraft && s.marks.length && !cap && !disabled ? '<span class="slot next" aria-hidden="true"><span>next stamp</span></span>' : '';
       body = `<div class="marks" data-marks="${s.id}">${inked}${slots}${next}${empty}</div>`;
-      if (over) body += `<p class="scroll-note">Too long for today’s strips (${s.marks.length} marks).</p>`;
+      if (over) body += `<p class="scroll-note">Too long for today: ${s.marks.length} marks, and a scroll holds ${cap}.</p>`;
     }
 
     let head;
     if (isDraft) {
       const title = shelfShown()
-        ? `<input class="scroll-name" data-name="${DRAFT}" maxlength="${MAX_NAME}" placeholder="${s.marks.length ? 'Name this scroll to keep it…' : 'A fresh scroll'}" ${s.marks.length && !disabled ? '' : 'disabled'} aria-label="Name for this scroll">`
+        ? `<input class="scroll-name" data-name="${DRAFT}" maxlength="${MAX_NAME}" placeholder="${s.marks.length ? 'Name it to keep it…' : 'A fresh scroll'}" ${s.marks.length && !disabled ? '' : 'disabled'} aria-label="Name for this scroll">`
         : '<span class="scroll-title">Your scroll</span>';
       const clear = s.marks.length ? `<button class="clear link" data-clear ${disabled ? 'disabled' : ''}>Clear</button>` : '';
       head = `${shelfShown() ? '<span class="seal blank" aria-hidden="true"></span>' : ''}${title}${clear}`;
@@ -92,7 +92,8 @@ export function createDesk(root, trayRoot, { onChange, onPerform, onMessage, isR
       const roll = `<button class="roll" data-roll="${s.id}" aria-expanded="${opened}" aria-label="${opened ? 'Roll up' : 'Unroll'} ${esc(s.name)}">${opened ? '▾' : '▸'}</button>`;
       const seal = `<span class="seal" aria-hidden="true">${initial(s.name)}</span>`;
       const name = `<input class="scroll-name" data-name="${s.id}" maxlength="${MAX_NAME}" value="${esc(s.name)}" ${disabled ? 'disabled' : ''} aria-label="Scroll name">`;
-      const count = opened ? '' : `<span class="mark-count${over ? ' too-long' : ''}">${s.marks.length} mark${s.marks.length === 1 ? '' : 's'}${over ? ' · too long' : ''}</span>`;
+      // room for the name comes first, so only a problem is worth a note
+      const count = opened || !over ? '' : `<span class="mark-count${over ? ' too-long' : ''}">${s.marks.length} mark${s.marks.length === 1 ? '' : 's'}${over ? ' · too long' : ''}</span>`;
       const discard = `<button class="discard" data-discard="${s.id}" ${disabled ? 'disabled' : ''} aria-label="Discard ${esc(s.name)}" title="Discard this scroll">✕</button>`;
       head = `${handle}${roll}${seal}${name}${count}${discard}`;
     }
@@ -101,7 +102,7 @@ export function createDesk(root, trayRoot, { onChange, onPerform, onMessage, isR
       <section class="${cls.filter(Boolean).join(' ')}" data-scroll="${s.id}">
         <header class="scroll-head">${head}${perform}</header>
         ${askHtml(s)}
-        ${isDraft && shelfShown() ? '<p class="name-tip">Press Enter to put this scroll on the shelf (or press Perform to keep it and perform it).</p>' : ''}
+        ${isDraft && shelfShown() ? '<p class="name-tip"><button class="link">Keep it on the shelf</button>, or press Perform to keep it and perform it.</p>' : ''}
         ${body}
       </section>`;
   }
@@ -141,6 +142,9 @@ export function createDesk(root, trayRoot, { onChange, onPerform, onMessage, isR
     html += scrollHtml(list[list.length - 1]);
     root.innerHTML = html;
     root.classList.toggle('disabled', disabled);
+    // A gentle glow on the next step, in a lesson that brings a new tool.
+    root.classList.toggle('coach-keep', level.coach === 'keep' && draft.length >= 3 && !disabled);
+    root.classList.toggle('coach-tuck', level.coach === 'tuck' && !disabled && !draft.some((mk) => mk.t === 'call'));
     trayRoot.innerHTML = rackHtml();
     for (const [cls, ref] of marks) applyMark(cls, ref);
     fresh = null;
@@ -299,7 +303,7 @@ export function createDesk(root, trayRoot, { onChange, onPerform, onMessage, isR
   }
 
   const REJECTIONS = {
-    full: () => `That strip is full: it only holds ${level.capacity} marks.`,
+    full: () => `That scroll is full: it only holds ${level.capacity} marks.`,
     rolled: () => 'Unroll that scroll first to write on it.',
     self: () => 'A scroll can’t be tucked into itself.',
     loop: (t) => `“${nameOf(t.scroll)}” is already used inside that scroll, so it can’t go in there too.`,
@@ -368,7 +372,7 @@ export function createDesk(root, trayRoot, { onChange, onPerform, onMessage, isR
   // people who don't drag, and for keyboards).
   function writeAtEnd(source) {
     if (level.capacity && draft.length >= level.capacity) {
-      onMessage(`This scroll is full: strips only hold ${level.capacity} marks.`);
+      onMessage(`This scroll is full: it only holds ${level.capacity} marks.`);
       return;
     }
     draft.push(newMarkFor(source));

@@ -68,7 +68,8 @@ export function createSpeaker({ root }) {
   // While dimmed, swallow every press that isn't on the speech box (or Skip).
   const block = (e) => {
     if (!document.body.classList.contains('dimmed')) return;
-    if (e.target.closest?.('.speech, .skip, .spotlit')) return;
+    const lookOnly = document.body.classList.contains('look-only');
+    if (e.target.closest?.(lookOnly ? '.speech, .skip' : '.speech, .skip, .spotlit')) return;
     e.preventDefault();
     e.stopPropagation();
     if (e.type === 'pointerdown') {

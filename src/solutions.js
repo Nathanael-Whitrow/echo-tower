@@ -22,12 +22,15 @@ export const SOLUTIONS = {
   'two-discs': { library: [], draft: moves('AB', 'AC', 'BC'), perform: ['draft'] },
   backwards: { library: [], draft: moves('CB', 'CA', 'BA'), perform: ['draft'] },
   pilgrims: { library: [], draft: moves('AC', 'AB', 'CB', 'AC', 'BA', 'BC', 'AC'), perform: ['draft'] },
+  'the-shelf': { library: [twoAB], draft: [], perform: ['twoAB'] },
+  'fetch-and-carry': { library: [twoAB], draft: [call('twoAB'), ...moves('BA', 'BC', 'AC')], perform: ['draft'] },
   'one-scroll': {
     library: [twoAB, twoBC, twoCA],
     draft: [call('twoAB'), call('twoBC'), call('twoCA'), call('twoAB'), call('twoBC'), call('twoCA')],
     perform: ['draft'],
   },
-  'short-strips': { library: [twoAB, twoBC, twoCA], draft: [call('twoAB'), m('AC'), call('twoBC')], perform: ['draft'] },
+  'pilgrims-return': { library: [twoAB, twoBC, twoCA], draft: [call('twoAB'), m('AC'), call('twoBC')], perform: ['draft'] },
+  'short-strips': { library: [twoAB, twoBC, twoCA, twoAC, twoCB], draft: [call('twoAC'), m('AB'), call('twoCB')], perform: ['draft'] },
   'four-discs': {
     library: [twoAB, twoBC, twoCA, twoAC, twoCB, twoBA, threeAB, threeBC],
     draft: [call('threeAB'), m('AC'), call('threeBC')],
