@@ -9,6 +9,8 @@
 // singleScroll:  the goal must be reached by one scroll (always true now that
 //                every performance starts from a fresh tower; kept for the text)
 // capacity:      the most marks a scroll may hold
+// shortTip:      said on failing with a scroll too short to work, for players who
+//                perform one stamp at a time
 // kept:          the lesson must be performed from a scroll on the shelf
 // coach:         a gentle glow on the next step, for a lesson with a new tool:
 //                'keep' (name this scroll) or 'tuck' (drag this one in)
@@ -82,6 +84,7 @@ export const LEVELS = [
       { say: 'If you get stuck, ask me for a hint. If you forget what I said, I’ll say it again.', show: ['hint'], point: ['#hintBtn', '#againBtn'] },
     ],
     hint: 'The small disc is in the way. Move it to B first.',
+    shortTip: 'Each time you press Perform, the tower goes back to the start. So <b>put all your stamps on one scroll</b>, one after another, and then press Perform once.',
     success: 'The small disc moved twice, and the big one once.',
     seals: { parchment: 3 },
   },

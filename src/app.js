@@ -492,7 +492,9 @@ function finishPerformance() {
   if (!r.ok) {
     if (r.error.ref) desk.mark('error', r.error.ref);
     if (r.error.peg !== undefined) board.flashPeg(r.error.peg);
-    showSetback('The monks stop', `${r.error.message} The monks put down their work and wait.`);
+    // A lone stamp that can't be carried out: they're working a stamp at a time.
+    const tip = draftOf(level).length === 1 && level.shortTip;
+    showSetback('The monks stop', `${r.error.message} ${tip || 'The monks put down their work and wait.'}`);
     return;
   }
 
@@ -509,7 +511,8 @@ function finishPerformance() {
       return;
     }
   } else if (!isComplete(tower, targetPeg())) {
-    showSetback('Not there yet', `The scroll is finished, but the tower isn’t standing on peg ${level.to}.`);
+    const tip = draftOf(level).length < level.seals?.parchment && level.shortTip;
+    showSetback('Not there yet', tip || `The scroll is finished, but the tower isn’t standing on peg ${level.to}.`);
     return;
   }
   if (level.kept && performed[performed.length - 1] === 'draft') {
